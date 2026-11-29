@@ -1,0 +1,6 @@
+<resources>
+    <!-- No action bar, black behind the page while it loads. -->
+    <style name="Theme.MonkeyBallWeb" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

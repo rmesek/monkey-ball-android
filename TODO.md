@@ -96,13 +96,17 @@ monkey-ball-android/
 
 ## Etap 5: osobna aplikacja WebView (na koniec)
 
-- [ ] Moduł `webview/` (**File → New → New Module → Phone & Tablet**) z własnym `applicationId`, bez zależności od `native/`.
-- [ ] `cargo xtask build-web` w `monkey-ball-rs`. Skopiować `target/site` do `webview/src/main/assets/site` przez zadanie Gradle `Copy`.
-- [ ] `WebActivity`: `shouldInterceptRequest` serwuje `assets/site` pod `https://appassets.androidplatform.net/` (ok. 20 linii, bez `androidx.webkit`).
-- [ ] Ustawienia i kod zgodnie z `monkey-ball-rs/docs/ANDROID_WEBVIEW.md`:
-  - `onShowFileChooser`,
-  - przycisk wstecz,
+- [x] Moduł `webview/` z własnym `applicationId` (`io.github.rmesek.monkeyball.webview`, nazwa „Monkey Ball Web”), bez zależności od `native/`. Jedyna biblioteka: `androidx.activity` (ta sama wersja, którą `appcompat` wnosi do aplikacji natywnej).
+- [x] Gradle: `buildSite` (`cargo xtask build-web` w submodule) i `copySite` (`target/site` do `webview/src/main/assets/site`, poza gitem) przed każdym buildem.
+- [x] `WebActivity`: `shouldInterceptRequest` serwuje `assets/site` pod `https://appassets.androidplatform.net/` (bez `androidx.webkit`); każdy inny adres dostaje pustą odpowiedź 404.
+- [x] Zgodnie z `monkey-ball-rs/docs/ANDROID_WEBVIEW.md`:
+  - `onShowFileChooser` z pickerem dokumentów (`*/*`),
+  - przycisk wstecz przez `mbBack()` strony,
   - `onPause`/`onResume`,
-  - `onRenderProcessGone`,
-  - wyłączenie `app_webview` z kopii zapasowej.
-- [ ] Te same pomiary co w etapie 4 (nakładka `?fps=1`). Porównanie obu wariantów w README.
+  - `onRenderProcessGone` (nowy WebView, gra wraca do menu),
+  - ekran włączony, tryb immersive, `configChanges` jak w aplikacji natywnej,
+  - `app_webview` poza kopią w chmurze.
+- [x] Skrót „Play with metrics”: strona z `?fps=1` i linia pamięci od aplikacji.
+- [x] Testy `WebTest` (8) na emulatorze.
+- [ ] Telefon: sprawdzenie ręczne APK (import, zapamiętane dane gry, dźwięk, dotyk, żyroskop).
+- [ ] Te same pomiary co w etapie 4 i porównanie obu wariantów w README (faza raportu).

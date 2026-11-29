@@ -1,0 +1,11 @@
+<resources>
+    <!-- Not the native app's name: both can be installed side by side. -->
+    <string name="app_name">Monkey Ball Web</string>
+
+    <!-- The app shortcut that shows frame statistics over the game (the page's ?fps=1). -->
+    <string name="metrics_shortcut_short">Play with metrics</string>
+    <string name="metrics_shortcut_long">Play with frame statistics on screen</string>
+    <!-- Memory, every 5 s, in MB: this app's process (PSS; the WebView's renderer is a process of its own,
+         not counted) and the game's WebAssembly memory. -->
+    <string name="metrics_memory">app %1$d MB (PSS) | wasm %2$s MB</string>
+</resources>

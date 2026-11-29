@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ (API 31+). The page keeps the imported game data (144 MB) and the saves in the WebView's
+     storage, app_webview/ in the app's data directory. Moving to a new phone takes it all, so the new phone
+     needs no import. The cloud backup allows 25 MB per app and stops backing up the app when that is
+     exceeded, so it leaves app_webview out; the saves cannot be told apart from the game data there. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_webview/" />
+    </cloud-backup>
+</data-extraction-rules>

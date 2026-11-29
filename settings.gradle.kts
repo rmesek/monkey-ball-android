@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Monkey Ball"
 include(":app")
+include(":webview")

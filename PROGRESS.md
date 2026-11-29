@@ -538,3 +538,35 @@ Przegląd, czy wcześniejsze poprawki usuwają przyczyny, a nie objawy, i porów
 - **AGP 9.5.3:** Android Studio podniósł wtyczkę z 9.5.1 (przez 9.5.2). Gradle zostaje 9.8.2. Build, `clippy -D warnings` i testy na emulatorze przechodzą.
 - **Tabela „Środowisko”** pokazuje aktualne wersje: Rust 1.100, silnik v1.1.0, AGP 9.5.3.
 - **Dokumentacja silnika** (`monkey-ball-rs`, osobny commit na `main`, bez nowego tagu): `PLAN.md`, `ARCHITECTURE.md` i `README.md` nie twierdzą już, że nic nie działało na telefonie. Wersja natywna działa na emulatorze i telefonie; WebView jeszcze nie powstał. Submoduł zostaje na `v1.1.0`, bo kod silnika się nie zmienił.
+
+## Krok 25: aplikacja WebView (etap 5)
+
+Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey Ball Web” (`io.github.rmesek.monkeyball.webview`), który można zainstalować obok wersji natywnej. Gra to strona z silnika (`cargo xtask build-web`: WebAssembly 4,0 MB i WebGL2), bez zmian i bez Rusta po stronie aplikacji.
+
+**Budowanie.** Jak `cargoNdk` w `app/`: zadanie `buildSite` uruchamia `cargo xtask build-web` w submodule, a `copySite` (`Sync`) kopiuje `monkey-ball-rs/target/site` do `webview/src/main/assets/site` (w `.gitignore`) przed każdym buildem. APK release bez podpisu ma 1,7 MB (natywny 16,4 MB): strona w APK jest skompresowana, a WebView należy do systemu.
+
+**`WebActivity`** (`ComponentActivity`, jedyna biblioteka `androidx.activity`), według `monkey-ball-rs/docs/ANDROID_WEBVIEW.md`:
+- Pliki strony podaje `shouldInterceptRequest` pod adresem `https://appassets.androidplatform.net/site/` (około 20 linii, bez `androidx.webkit`). Adres https daje bezpieczny kontekst, więc strona zapisuje dane gry (144 MB) w swoim prywatnym systemie plików i przy następnym starcie nie pyta o obraz płyty. Każdy inny adres dostaje pustą odpowiedź 404, więc aplikacja niczego nie pobiera z sieci.
+- `<input type="file">` strony otwiera systemowy picker dokumentów (`*/*`, jak w wersji natywnej).
+- `onPause`/`onResume` przekazywane do WebView: strona jest ukryta, etap pauzuje, dźwięk milknie.
+- `onRenderProcessGone`: nowy WebView i ponowne załadowanie strony; gra wraca do menu bez pytania o obraz.
+- Ekran zawsze włączony, tryb immersive, `configChanges` jak w `app/` (obrót nie przeładowuje strony). Wcięcia ekranu obsługuje sama strona (`env(safe-area-inset-*)`); na emulatorze (WebView 145) HUD omija wycięcie aparatu w pionie i w poziomie.
+- Kopia zapasowa: `app_webview/` (dane gry i zapisy strony) poza kopią w chmurze, przeniesienie na nowy telefon z wszystkim. Zapisów nie da się tam oddzielić od danych gry, więc w chmurze nie ma też zapisów.
+- Skrót „Play with metrics” ładuje stronę z `?fps=1`: statystyki klatek liczy ten sam `PerfStats` silnika co w wersji natywnej (u góry, ze strony). Na dole aplikacja co 5 s dopisuje pamięć: swój proces (PSS) i pamięć WebAssembly gry.
+
+**Problemy po drodze:**
+- *Przycisk wstecz.* Pierwsza wersja używała `WebView.canGoBack()`, odświeżanego w `doUpdateVisitedHistory`. WebView nie zgłosił wpisu historii, który strona dodaje przez `history.pushState`, więc „wstecz” z podmenu zamykało aplikację (wykrył to test). Teraz „wstecz” woła `mbBack()` strony: krok wstecz w grze albo, na ekranie tytułowym, wyjście z aplikacji.
+- *Klawisze w testach.* `adb shell input keyevent` wysyła zdarzenia bez kodu skanowania, więc w WebView `KeyboardEvent.code` jest pusty, a silnik (winit) rozpoznaje klawisze właśnie po nim. Gra ich nie widziała, choć docierały do strony (sprawdzone przez DevTools WebView). Prawdziwa klawiatura ma kody skanowania; testy wysyłają klawisze jako zdarzenia JavaScript z polem `code`.
+- *Service worker* strony (do pracy offline w przeglądarce) nie rejestruje się, bo WebView pobiera jego skrypt poza `shouldInterceptRequest`. Strona to przewiduje (komunikat w konsoli), a w aplikacji nie jest potrzebny.
+
+**Różnice wobec wersji natywnej, wynikające z WebView:**
+- Grafika tylko przez WebGL2 (na emulatorze tłumaczony na OpenGL ES), nie Vulkan.
+- Pamięci procesu renderera WebView (WebAssembly, WebGL) aplikacja nie może zmierzyć: to osobny, izolowany proces. Na telefonie widać więc tylko pamięć WebAssembly podaną przez stronę; pełną pamięć da `dumpsys meminfo` na emulatorze.
+- Przy sterowaniu przechyleniem obraz nadal się obraca: wersja natywna blokuje obrót w etapie, a strona nie może tego zrobić w WebView (`screen.orientation.lock` działa tylko w trybie pełnoekranowym przeglądarki). Wymagałoby to mostu JavaScript-Kotlin (`addJavascriptInterface`), którego przewodnik silnika celowo unika. Na telefonie wystarczy wyłączyć autoobrót.
+
+**Testy** (`webview/src/androidTest/.../WebTest.kt`, 8, zielone na emulatorze Pixel 9, API 37): bezpieczny kontekst, WebGL2 i brak żądań poza aplikacją; import z pickera i zapamiętane dane gry; start prosto do menu; systemowy „wstecz”; skrót z pomiarami; powrót z tła w etapie; śmierć renderera (`chrome://crash`); zdarzenia żyroskopu na stronie. Na emulatorze etap 1 w WebView: 58,5 FPS, p99 26–34 ms (pierwszy rzut oka, nie pomiar).
+
+**Pełny przebieg przed wydaniem:** lint obu modułów (tylko znane nowsze wersje bibliotek, celowo pominięte), 16 testów aplikacji natywnej i 8 testów WebView zielonych. Jeden test natywny (`aFileThatIsNotTheGameIsRefused`) raz nie doczekał się otwarcia pickera; przy powtórce przeszedł, a jego kod się nie zmienił.
+
+**Wersja 0.3.0.** Aplikacja natywna `versionCode` 4 (bez zmian w działaniu, ta sama wersja w obu APK), aplikacja WebView `versionCode` 1.
+

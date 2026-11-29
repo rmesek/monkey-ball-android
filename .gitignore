@@ -18,7 +18,11 @@ local.properties
 /native/target
 /app/src/main/jniLibs
 
+# The engine's web site (monkey-ball-rs/target/site), copied into the WebView app before every build.
+/webview/src/main/assets/site
+
 # Signed release builds (Build -> Generate Signed App Bundle or APK) and signing keys: never in the repository.
 /app/release
+/webview/release
 *.jks
 *.keystore

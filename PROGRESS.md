@@ -712,7 +712,9 @@ Grafika: natywnie Vulkan przez `Goldfish GFXStream (NVIDIA GeForce RTX 4080)`, O
 | aplikacja po instalacji | 17,13 MB | 1,93 MB |
 | dane użytkownika (dane gry i zapisy) | 144 MB | 149 MB |
 
-**Wady znalezione przy pomiarach.** Pamięć podręczna WebView miała 506 MB: kopia obrazu płyty z kroku 28 jest usuwana w `onDestroy`, a po zatrzymaniu procesu przez system (tu `am force-stop`) `onDestroy` nie jest wywoływane, więc kopia zostaje do następnego wyboru pliku. System może wyczyścić pamięć podręczną przy braku miejsca, ale do tego czasu zajmuje ona około 500 MB. Poprawka: usuwać pozostałą kopię także przy starcie aktywności.
+**Wady znalezione przy pomiarach.** Pamięć podręczna WebView miała 506 MB: kopia obrazu płyty z kroku 28 jest usuwana w `onDestroy`, a po zatrzymaniu procesu przez system (tu `am force-stop`) `onDestroy` nie jest wywoływane, więc kopia zostaje do następnego wyboru pliku. System może wyczyścić pamięć podręczną przy braku miejsca, ale do tego czasu zajmuje ona około 500 MB.
+
+**Poprawka (WebView `versionCode` 4, nadal wersja 1.0.0):** `WebActivity.onCreate` usuwa kopię pozostawioną przez proces zakończony przez system; nowa strona i tak nie ma pliku sprzed startu. Test `laterStartsGoStraightToTheMenu` zostawia taką kopię przed startem i sprawdza, że znika. Sprawdzone w buildzie release (R8) podpisanym kluczem debug: po imporcie i `am force-stop` pamięć podręczna 498 MB, po ponownym starcie 385 kB. Testy `WebTest`: 8 zielonych. Pomiary z kroków 29 i 30 były na `versionCode` 3; poprawka nie dotyka niczego, co mierzyły.
 
 **Wnioski (emulator):**
 - Import: natywnie około 1 s, w WebView około 5 s (z tego około 1 s to kopia pliku).

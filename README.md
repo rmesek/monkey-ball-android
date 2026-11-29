@@ -38,6 +38,7 @@ Opcjonalne:
 | 2026-11-29 | Poprawki po niezależnym przeglądzie kodu; czas importu w pomiarach obu aplikacji |
 | 2026-11-29 | Import w WebView z kopii pliku (około 6 s zamiast ponad minuty); nakładka klatek mieści się na ekranie telefonu (silnik 1.1.2) |
 | 2026-11-29 | Pomiary obu aplikacji na telefonie (Samsung Galaxy S23) i na emulatorze |
+| 2026-11-30 | WebView usuwa kopię obrazu płyty (około 500 MB) pozostawioną, gdy system zakończył aplikację |
 
 ## Porównanie
 

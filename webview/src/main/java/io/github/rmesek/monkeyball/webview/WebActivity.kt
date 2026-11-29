@@ -81,20 +81,21 @@ class WebActivity : ComponentActivity() {
     }
 
     /**
-     * The picked file, copied into the app's cache, or null if it could not be (no space): the page then reads
-     * the document itself, as slowly as before. The page reads the image a megabyte at a time (`Blob.slice`);
-     * from a document's content:// address every such read was so slow in the WebView that the import took
-     * 73 to 80 s on the emulator and about 2 minutes on a phone. From a file in the cache it takes 5 s, and
-     * the copy, straight from the document's file descriptor, 1.5 s. The copy lives as long as this activity:
-     * the page may read from it for the whole session (when its storage refused the game data).
-     */
-    /**
      * Seconds the last copy took (0 when there was none). The page times its import from the file it is given,
      * after the copy; the metrics add the copy, so the import counts from the picked file as in the native app.
      */
     @Volatile
     private var copySeconds = 0.0
 
+    /**
+     * The picked file, copied into the app's cache, or null if it could not be (no space): the page then reads
+     * the document itself, as slowly as before. The page reads the image a megabyte at a time (`Blob.slice`);
+     * from a document's content:// address every such read was so slow in the WebView that the import took
+     * 73 to 80 s on the emulator and about 2 minutes on a phone. From a file in the cache it takes 5 s, and
+     * the copy, straight from the document's file descriptor, 1.5 s. The copy lives as long as this activity:
+     * the page may read from it for the whole session (when its storage refused the game data). It goes in
+     * onDestroy, or at the next start when the system ended the process without onDestroy (onCreate).
+     */
     private fun copyToCache(uri: Uri): java.io.File? {
         val dir = java.io.File(cacheDir, PICKED)
         dir.deleteRecursively()
@@ -153,6 +154,9 @@ class WebActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        // A copy of a picked file left by a process the system ended (no onDestroy): about 500 MB that nothing
+        // reads any more, since the new page has no file from before.
+        java.io.File(cacheDir, PICKED).deleteRecursively()
         showPage()
     }
 

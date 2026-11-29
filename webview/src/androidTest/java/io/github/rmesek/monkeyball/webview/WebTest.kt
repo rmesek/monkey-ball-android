@@ -80,7 +80,12 @@ class WebTest {
 
     @Test
     fun laterStartsGoStraightToTheMenu() {
+        // A copy of a picked file left behind when the system ended the process (onDestroy never ran).
+        val leftover = File(File(instrumentation.targetContext.cacheDir, WebActivity.PICKED), "left.rvz")
+        leftover.parentFile!!.mkdirs()
+        leftover.writeBytes(ByteArray(4096))
         val scenario = ActivityScenario.launch(WebActivity::class.java)
+        assertTrue("a copy left from before is removed at the start", !leftover.parentFile!!.exists())
         waitForTitle(scenario)
         assertTrue("no metrics on a normal start", metricsText(scenario) == null)
         assertEquals(emptyList<String>(), refused(scenario))

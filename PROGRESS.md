@@ -634,3 +634,91 @@ Strona czyta obraz kawałkami po około 1 MB (`Blob.slice` i `FileReaderSync` w 
 - build release (R8) podpisany kluczem debug: import 6,7 s (w tym kopia 1,6 s), menu i nakładka bez awarii.
 
 **Wydanie 1.0.0 zastąpione ponownie,** całe, bo 1.0.0 ma być wersją do pomiarów. WebView ma `versionCode` 3, aplikacja natywna `versionCode` 7. Obie są zbudowane z silnikiem 1.1.2, więc poprawione strzałki ma też aplikacja natywna (jej własny kod się nie zmienił). Obie instalują się jako aktualizacja na wcześniejsze APK 1.0.0. W pomiarach podawać `versionCode` albo sumę SHA-256 pliku z wydania.
+
+## Krok 29: pomiary na telefonie (Samsung Galaxy S23)
+
+APK z wydania 1.0.0 (natywna `versionCode` 7, WebView `versionCode` 3), każda aplikacja zmierzona 3 razy, każdy pomiar po nowym imporcie. Odczyt z nakładki „Play with metrics” na etapie Beginner 1, kulka stoi, około 30 s od startu etapu, pionowo. W tabeli mediana, w nawiasie najmniejsza i największa wartość.
+
+| | natywna (Vulkan, Adreno 740) | WebView (WebGPU) |
+|---|---|---|
+| import (w WebView razem z kopią pliku) | 0,9 s (0,9–0,9) | 4,0 s (4,0–4,6) |
+| w tym kopia pliku do pamięci aplikacji | – | 0,9 s (0,8–1,0) |
+| FPS | 119,5 (119,5–119,9) | 119,3 (118,9–119,5) |
+| klatka p99 | 10,5 ms (10,5–10,7) | 9,0 ms (8,9–9,1) |
+| najgorsza klatka | 17,0 ms (12,5–17,2) | 39,1 ms (38,3–54,5) |
+| update (średnio) | 0,18 ms (0,18–0,19) | 0,20 ms (0,20–0,21) |
+| render (średnio; patrz niżej) | 8,12 ms (8,09–8,13) | 0,70 ms (0,67–0,71) |
+| wywołania rysowania | 184 | 184 |
+| pamięć: PSS aplikacji | 355 MB (352–358) | 228 MB (200–236) |
+| pamięć WebAssembly | – | 18,1 MB |
+
+Dodatkowo z nakładki: klatka natywnie p50 8,3 ms (8,3–8,4); w WebView średnio 8,38 ms (8,37–8,41), długich klatek 2 z 1024 (1–3), płótno 720 x 1560 w skali 1,00. Start do menu, rozmiary po instalacji i zużycie CPU są mierzone tylko na emulatorze.
+
+**Wnioski:**
+- Import po poprawce z kroku 28: w WebView 4,0 s zamiast około 2 minut przed poprawką; natywnie 0,9 s.
+- Obie aplikacje trzymają 120 Hz ekranu. W WebView p99 jest nawet niższe, ale pojedyncze klatki dochodzą do 38–55 ms (1–3 na 1024); natywnie najgorsza to 12,5–17,2 ms.
+- Na S23 strona w WebView rysuje przez WebGPU (`BrowserWebGpu`), nie przez WebGL2, jak zakładały dokumentacja i notatki wydania (WebGL2 był na emulatorze).
+- Trzy liczby nie są porównywalne wprost:
+  - `render` natywny liczy od `get_current_texture()` do `present()` (`mb-driver`), razem z czekaniem na wolny obraz z łańcucha wymiany, stąd około 8 ms przy 120 Hz; w WebView to tylko przygotowanie poleceń;
+  - WebView rysuje w 720 x 1560, a aplikacja natywna w pełnej rozdzielczości ekranu;
+  - PSS WebView nie obejmuje procesu renderera, w którym działa strona.
+
+## Krok 30: pomiary na emulatorze
+
+**Warunki.** Emulator Pixel_9 (Android 17, obraz `google_apis_playstore` x86_64, 4 rdzenie, 2 GB RAM, ekran 1080 x 2424 przy 60 Hz, emulator 37.3.10.0), uruchomiony jako osobne okno. Komputer: AMD Ryzen 9 7900X, 32 GB RAM, NVIDIA GeForce RTX 4080, Windows 11. Android System WebView 156.0.8078.47. APK z wydania 1.0.0 (natywna `versionCode` 7, WebView `versionCode` 3), zainstalowane od zera. Każdy pomiar 3 razy; w tabelach mediana, w nawiasie najmniejsza i największa wartość. Polecenia i skrypty: adb, logcat, `dumpsys`, `top`, nagranie ekranu (`screenrecord`) i ffmpeg.
+
+**Import** (`pm clear`, start ze skrótu „Play with metrics”, obraz z Downloads; natywnie linia `import: stored` w logcat, w WebView nakładka):
+
+| | natywna | WebView |
+|---|---|---|
+| import | 1,0 s (0,7–1,0) | 5,3 s (5,1–6,7) |
+| w tym kopia pliku | – | 1,1 s (1,0–1,7) |
+
+**Start do menu** (dane gry już są; `am force-stop`, ekran główny, `am start -W`, nagranie ekranu 1080 x 2424 i analiza klatek: od pierwszej klatki z otwierającym się oknem aplikacji do pierwszej klatki gry z tytułem i do menu w pełni widocznego, bo gra rozjaśnia menu z czerni):
+
+| | natywna | WebView |
+|---|---|---|
+| pierwsza klatka gry | 0,49 s (0,46–0,55) | 1,25 s (1,23–1,51) |
+| menu w pełni widoczne | 0,66 s (0,63–0,70) | 1,25 s (1,23–1,51) |
+| `TotalTime` z `am start -W` (do pierwszej klatki okna) | 502 ms (476–512) | 589 ms (558–815) |
+
+WebView najpierw pokazuje na około pół sekundy stronę startową („Loading the engine...”), potem od razu całe menu, stąd obie liczby równe.
+
+**Etap** (Beginner 1, kulka stoi, start ze skrótu „Play with metrics”; po 30 s etapu: natywnie ostatnia linia `perf:` z logcat, okno 5 s; w WebView nakładka strony, ostatnie 1024 klatki; `dumpsys meminfo`; `top`, druga próbka po 5 s, procent jednego rdzenia):
+
+| | natywna, Vulkan | natywna, OpenGL ES | WebView (WebGL2) |
+|---|---|---|---|
+| FPS | 60,0 (60,0–60,0) | 52,0 (51,5–53,6) | 59,9 (59,2–60,0) |
+| klatka p50 (WebView: średnio) | 16,6 ms (16,6–16,7) | 18,2 ms (17,7–18,3) | 16,68 ms (16,66–16,90) |
+| klatka p99 | 19,0 ms (18,6–19,5) | 26,3 ms (25,3–27,9) | 22,4 ms (21,7–28,9) |
+| najgorsza klatka | 21,6 ms (20,4–23,5) | 27,5 ms (26,4–38,4) | 35,6 ms (22,8–45,0) |
+| update (średnio) | 0,17 ms (0,17–0,18) | 2,39 ms (2,33–2,42) | 0,13 ms |
+| render (średnio) | 16,45 ms (16,44–16,46) | 16,80 ms (16,29–16,99) | 0,94 ms (0,91–0,97) |
+| wywołania rysowania | 184 | 184 | 184 |
+| pamięć: TOTAL PSS aplikacji | 62,5 MB (62,5–62,7) | 57,6 MB (57,2–57,7) | 93,6 MB (93,6–93,7) |
+| pamięć: proces renderera WebView | – | – | 169,7 MB (169,4–169,9) |
+| pamięć razem | 62,5 MB | 57,6 MB | 263,3 MB (263,2–263,4) |
+| CPU aplikacji | 16,0 % (15,4–16,0) | 95,8 % (95,4–96,8) | 54,4 % (49,4–63,6) |
+| CPU renderera WebView | – | – | 27,8 % (27,6–28,4) |
+| CPU razem | 16,0 % | 95,8 % | 82,8 % (77,2–91,2) |
+
+Grafika: natywnie Vulkan przez `Goldfish GFXStream (NVIDIA GeForce RTX 4080)`, OpenGL ES przez `Android Emulator OpenGL ES Translator`; strona w WebView dostała WebGL2 (ten sam translator), a nie WebGPU jak na telefonie. Płótno WebView 822 x 1845 (skala 1,00), aplikacja natywna rysuje w 1080 x 2424. W WebView długich klatek 5 z 1024 (0–20).
+
+**Rozmiary** (Ustawienia → Aplikacje → Pamięć i pamięć podręczna, po imporcie; Settings liczy w MB dziesiętnych):
+
+| | natywna | WebView |
+|---|---|---|
+| plik APK | 16,4 MB (16 388 033 B) | 1,7 MB (1 668 820 B) |
+| aplikacja po instalacji | 17,13 MB | 1,93 MB |
+| dane użytkownika (dane gry i zapisy) | 144 MB | 149 MB |
+
+**Wady znalezione przy pomiarach.** Pamięć podręczna WebView miała 506 MB: kopia obrazu płyty z kroku 28 jest usuwana w `onDestroy`, a po zatrzymaniu procesu przez system (tu `am force-stop`) `onDestroy` nie jest wywoływane, więc kopia zostaje do następnego wyboru pliku. System może wyczyścić pamięć podręczną przy braku miejsca, ale do tego czasu zajmuje ona około 500 MB. Poprawka: usuwać pozostałą kopię także przy starcie aktywności.
+
+**Wnioski (emulator):**
+- Import: natywnie około 1 s, w WebView około 5 s (z tego około 1 s to kopia pliku).
+- Start do menu: natywnie około 0,5–0,7 s, w WebView około 1,25 s (strona ładuje i kompiluje moduł WebAssembly).
+- Wydajność: Vulkan trzyma 60 FPS najrówniej (p99 19,0 ms); WebView też 60 FPS, ale z wyższym p99 (22,4 ms) i pojedynczymi klatkami do 45 ms; OpenGL ES na emulatorze nie trzyma 60 FPS (52) i zajmuje cały rdzeń, bo translator OpenGL ES emulatora kosztuje dużo CPU (`update` 2,4 ms wobec 0,17 ms).
+- Pamięć: WebView zużywa około 4 razy więcej (263 MB wobec 62,5 MB), głównie w procesie renderera; sama gra w WebAssembly to około 19 MB.
+- CPU: WebView około 5 razy więcej niż natywny Vulkan (83 % wobec 16 % rdzenia); proces aplikacji WebView liczy też wątek GPU przeglądarki, który WebView uruchamia w procesie aplikacji.
+- Rozmiar: APK WebView jest 10 razy mniejszy (silnik graficzny i dźwięk daje system); po imporcie dane obu aplikacji są podobne (144 i 149 MB).
+- `render` natywny i webowy znaczą co innego (krok 29), a rozdzielczość rysowania jest różna (1080 x 2424 wobec 822 x 1845).

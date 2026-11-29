@@ -5,10 +5,8 @@ Co i jak zostało zrobione: [PROGRESS.md](PROGRESS.md).
 ## Co zostało (stan na 2026-11-29)
 
 Implementacja jest skończona: wydanie 1.0.0 na GitHubie (dwa APK), sprawdzone na emulatorze i na telefonie.
-Zostały:
-1. **Pomiary** obu aplikacji: etap 4 poniżej.
-2. **Porównanie** w README (tabela i wnioski) i opis pomiarów w PROGRESS.md (nowy krok).
-3. **Raport** (sprawozdanie): sekcja „Raport” na końcu.
+Pomiary są zebrane: porównanie w README, szczegóły w PROGRESS.md (krok 29: telefon, krok 30: emulator).
+Został **raport** (sprawozdanie), gdy prowadzący poda wymagania: sekcja „Raport” na końcu.
 
 Podejście: aplikacja w Kotlinie oparta na `GameActivity` z AndroidX Games. Silnik w Ruście (wgpu, Vulkan, GLES
 jako fallback) jest dołączony jako biblioteka `libmonkeyball.so`. Wariant WebView powstanie na końcu jako
@@ -87,7 +85,7 @@ monkey-ball-android/
 
 ## Etap 4: pomiary i porównanie
 
-Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji (natywna `versionCode` 6, z poprawką z kroku 27; WebView `versionCode` 2). Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie).
+Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji (natywna `versionCode` 7, WebView `versionCode` 3, silnik 1.1.2; krok 28). Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie).
 
 Zasady:
 - Zawsze ten sam etap: Beginner, etap 1, kulka stoi (bez dotykania ekranu), odczyt około 30 s od startu etapu.
@@ -98,17 +96,21 @@ Zasady:
 Stan emulatora na start: obie aplikacje z wydania 1.0.0 zainstalowane, bez danych gry; obraz płyty w Downloads. Przed kolejnym pomiarem importu: `adb shell pm clear <pakiet>`.
 
 **Emulator Pixel_9** (liczby względne; uruchamiany jako osobne okno: `emulator -avd Pixel_9`, nie w panelu Android Studio, bo panel spowalnia go mniej więcej o połowę, PROGRESS.md, krok 11):
-- [ ] Import: pierwszy start ze skrótu „Play with metrics”, wybór obrazu z Downloads; nakładka pokazuje `import N s` (natywny: od wybranego pliku do zapisanego `game.pack`; WebView: od wybranego pliku do zapisanej i sprawdzonej paczki). To samo w logcat: `import: stored, N s`.
-- [ ] Start do menu (dane gry już są): `adb shell am force-stop <pakiet>`, `adb logcat -c`, `adb shell am start -W -n <pakiet>/<aktywność>`; czas od linii `START u0` (`ActivityTaskManager`) do linii `state: menu` (natywny, tag `monkeyball`) albo `first frame after` (WebView, `CONSOLE`), z czasów w logcat. (`TotalTime` z `am start -W` mierzy tylko do pierwszego okna, nie do menu gry.) Aktywności: `io.github.rmesek.monkeyball/.MainActivity`, `io.github.rmesek.monkeyball.webview/.WebActivity`.
-- [ ] FPS, p50/p99 i najgorsza klatka: z nakładki po 30 s etapu (natywny: okno 5 s; WebView: ostatnie około 1000 klatek). Natywny także na GLES: `adb shell setprop debug.monkeyball.backend gl` (i `auto` z powrotem).
-- [ ] Pamięć w etapie (TOTAL PSS): `adb shell dumpsys meminfo io.github.rmesek.monkeyball`; dla WebView `adb shell dumpsys meminfo io.github.rmesek.monkeyball.webview` plus proces renderera (linia z `sandboxed_process` w `adb shell dumpsys meminfo`), razem.
-- [ ] CPU w etapie: `adb shell top -b -n 3 -d 5` (procesy gry i renderera).
-- [ ] Rozmiar: APK (16,4 MB i 1,7 MB) i miejsce po instalacji z danymi gry (Ustawienia → Aplikacje → Pamięć: aplikacja, dane).
+- [x] Import: pierwszy start ze skrótu „Play with metrics”, wybór obrazu z Downloads; nakładka pokazuje `import N s` (natywny: od wybranego pliku do zapisanego `game.pack`; WebView: od wybranego pliku do zapisanej i sprawdzonej paczki). To samo w logcat: `import: stored, N s`.
+- [x] Start do menu (dane gry już są): `adb shell am force-stop <pakiet>`, `adb logcat -c`, `adb shell am start -W -n <pakiet>/<aktywność>`; czas od linii `START u0` (`ActivityTaskManager`) do linii `state: menu` (natywny, tag `monkeyball`) albo `first frame after` (WebView, `CONSOLE`), z czasów w logcat. (`TotalTime` z `am start -W` mierzy tylko do pierwszego okna, nie do menu gry.) Aktywności: `io.github.rmesek.monkeyball/.MainActivity`, `io.github.rmesek.monkeyball.webview/.WebActivity`.
+- [x] FPS, p50/p99 i najgorsza klatka: z nakładki po 30 s etapu (natywny: okno 5 s; WebView: ostatnie około 1000 klatek). Natywny także na GLES: `adb shell setprop debug.monkeyball.backend gl` (i `auto` z powrotem).
+- [x] Pamięć w etapie (TOTAL PSS): `adb shell dumpsys meminfo io.github.rmesek.monkeyball`; dla WebView `adb shell dumpsys meminfo io.github.rmesek.monkeyball.webview` plus proces renderera (linia z `sandboxed_process` w `adb shell dumpsys meminfo`), razem.
+- [x] CPU w etapie: `adb shell top -b -n 3 -d 5` (procesy gry i renderera).
+- [x] Rozmiar: APK (16,4 MB i 1,7 MB) i miejsce po instalacji z danymi gry (Ustawienia → Aplikacje → Pamięć: aplikacja, dane).
 
 **Telefon** (tylko gotowe APK, odczyt z ekranu):
-- [ ] Import: nakładka `import N s` przy pierwszym starcie ze skrótu „Play with metrics” (po odinstalowaniu albo wyczyszczeniu danych aplikacji).
-- [ ] FPS, p99, pamięć: nakładka po 30 s etapu (natywny: PSS całej aplikacji; WebView: PSS aplikacji i pamięć WebAssembly, bez procesu renderera, którego aplikacja nie widzi).
-- [ ] Start do menu: stoperem, kilka razy, po zamknięciu aplikacji z listy ostatnich.
+- [x] Import: nakładka `import N s` przy pierwszym starcie ze skrótu „Play with metrics” (po odinstalowaniu albo wyczyszczeniu danych aplikacji).
+- [x] FPS, p99, pamięć: nakładka po 30 s etapu (natywny: PSS całej aplikacji; WebView: PSS aplikacji i pamięć WebAssembly, bez procesu renderera, którego aplikacja nie widzi).
+- Start do menu, rozmiary i CPU tylko na emulatorze (pomiary na telefonie zajmują za dużo czasu).
+
+Telefon: Samsung Galaxy S23, wyniki w PROGRESS.md, krok 29.
+
+Emulator: wyniki w PROGRESS.md, krok 30. Start do menu mierzony nagraniem ekranu zamiast logcat (WebView w wydaniu nie pisze konsoli do logcat).
 
 **Wyniki:** tabela porównania w README (sekcja „Porównanie”: wiersz na miarę, kolumny natywny Vulkan, natywny GLES, WebView; osobno emulator i telefon) i opis w PROGRESS.md (nowy krok: warunki, liczby, wnioski).
 
@@ -131,7 +133,7 @@ Stan emulatora na start: obie aplikacje z wydania 1.0.0 zainstalowane, bez danyc
 - [x] Skrót „Play with metrics”: strona z `?fps=1` i linia pamięci od aplikacji.
 - [x] Testy `WebTest` (8) na emulatorze.
 - [x] Telefon: sprawdzenie ręczne APK 0.3.0 (import, zapamiętane dane gry, dźwięk, dotyk, żyroskop); import trwał około 2 minut (poprawione w kroku 28: kopia pliku, około 6 s na emulatorze).
-- [ ] Pomiary i porównanie obu wariantów: etap 4 powyżej.
+- [x] Pomiary i porównanie obu wariantów: etap 4 powyżej.
 
 ## Raport
 

@@ -37,3 +37,32 @@ Opcjonalne:
 | 2026-11-29 | Druga aplikacja: ta sama gra w komponencie WebView (WebAssembly i WebGL2), do porównania z wersją natywną |
 | 2026-11-29 | Poprawki po niezależnym przeglądzie kodu; czas importu w pomiarach obu aplikacji |
 | 2026-11-29 | Import w WebView z kopii pliku (około 6 s zamiast ponad minuty); nakładka klatek mieści się na ekranie telefonu (silnik 1.1.2) |
+| 2026-11-29 | Pomiary obu aplikacji na telefonie (Samsung Galaxy S23) i na emulatorze |
+
+## Porównanie
+
+Aplikacja natywna (Vulkan, OpenGL ES jako zapas) i aplikacja WebView (WebAssembly; WebGL2 albo WebGPU), wydanie 1.0.0. Mediana z 3 pomiarów; etap Beginner 1, kulka stoi, odczyt po 30 s. Szczegóły, zakresy i metoda: PROGRESS.md, kroki 29 (telefon) i 30 (emulator).
+
+**Telefon Samsung Galaxy S23** (ekran 120 Hz; odczyt z nakładki „Play with metrics”):
+
+| | natywna (Vulkan) | WebView (WebGPU) |
+|---|---|---|
+| import obrazu płyty | 0,9 s | 4,0 s |
+| FPS | 119,5 | 119,3 |
+| klatka p99 / najgorsza | 10,5 / 17,0 ms | 9,0 / 39,1 ms |
+| pamięć (PSS aplikacji) | 355 MB | 228 MB + proces renderera (niewidoczny dla aplikacji) |
+
+**Emulator Pixel_9** (Android 17, ekran 60 Hz; adb, logcat, `dumpsys`, `top`, nagranie ekranu):
+
+| | natywna, Vulkan | natywna, OpenGL ES | WebView (WebGL2) |
+|---|---|---|---|
+| import obrazu płyty | 1,0 s | | 5,3 s |
+| start do menu | 0,66 s | | 1,25 s |
+| FPS | 60,0 | 52,0 | 59,9 |
+| klatka p99 / najgorsza | 19,0 / 21,6 ms | 26,3 / 27,5 ms | 22,4 / 35,6 ms |
+| pamięć (TOTAL PSS, z rendererem WebView) | 62,5 MB | 57,6 MB | 263,3 MB |
+| CPU (procent jednego rdzenia) | 16 % | 96 % | 83 % |
+| plik APK | 16,4 MB | | 1,7 MB |
+| aplikacja / dane po imporcie | 17,1 / 144 MB | | 1,9 / 149 MB |
+
+Obie aplikacje trzymają częstotliwość ekranu; aplikacja natywna ma równiejsze klatki, szybszy import i start, i zużywa kilka razy mniej pamięci i CPU. WebView ma 10 razy mniejszy plik APK, bo grafikę i dźwięk daje system. OpenGL ES na emulatorze jest wolny przez translator emulatora (dlatego zmierzony tylko tam).

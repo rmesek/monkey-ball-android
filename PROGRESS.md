@@ -5,7 +5,7 @@ Posłuży jako materiał do sprawozdania. Plan dalszych prac jest w [TODO.md](TO
 
 ## Wybrane podejście
 
-Silnik `monkey-ball-rs` (Rust, wgpu) jest dołączony jako submoduł git na tagu `v1.0.0`. Aplikacja na Androida
+Silnik `monkey-ball-rs` (Rust, wgpu) jest dołączony jako submoduł git na tagu `v1.1.0` (wcześniej `v1.0.0`). Aplikacja na Androida
 to projekt Android Studio z aktywnością `GameActivity` (AndroidX Games). Silnik ładuje się jako biblioteka
 natywna `libmonkeyball.so`, zbudowana z małego crate'a `native/`.
 
@@ -26,13 +26,13 @@ Założenia:
 
 | Narzędzie | Wersja |
 |---|---|
-| Android Studio | 2026.2.2 |
-| Android Gradle Plugin / Gradle | 9.5.1 / 9.8.2 (od kroku 17; wcześniej 9.5.0 / 9.6.0) |
+| Android Studio | 2026.2.2 (build 262.10968.63) |
+| Android Gradle Plugin / Gradle | 9.5.3 / 9.8.2 (od kroku 24; wcześniej 9.5.0 / 9.6.0, a od kroku 17 9.5.1 / 9.8.2) |
 | Android SDK Platform | 37 |
 | NDK | 30.0.16248370 |
-| Rust | 1.98.1 (stable), targety `aarch64-linux-android` i `x86_64-linux-android` |
+| Rust | 1.100.0 (stable; na początku 1.98.1), targety `aarch64-linux-android` i `x86_64-linux-android` |
 | cargo-ndk | 4.1.2 |
-| monkey-ball-rs | v1.0.0 (`802f518`) |
+| monkey-ball-rs | v1.1.0 (`789455f`; na początku v1.0.0, `802f518`) |
 
 ## Krok 1: projekt Android Studio (etap 0)
 
@@ -532,3 +532,9 @@ Przegląd, czy wcześniejsze poprawki usuwają przyczyny, a nie objawy, i porów
 - Tutaj: submoduł na `v1.1.0`, `clippy -D warnings` bez uwag, 16 testów zielonych na emulatorze. Samego przytrzymania przy przechylaniu nie da się sprawdzić bez telefonu.
 
 **Wersja 0.2.0** (`versionCode` 3): nowe zachowanie dla gracza i nowy silnik, więc wersja minor, nie poprawka. Podpisana tym samym kluczem instaluje się jako aktualizacja.
+
+## Krok 24: porządki przed WebView
+
+- **AGP 9.5.3:** Android Studio podniósł wtyczkę z 9.5.1 (przez 9.5.2). Gradle zostaje 9.8.2. Build, `clippy -D warnings` i testy na emulatorze przechodzą.
+- **Tabela „Środowisko”** pokazuje aktualne wersje: Rust 1.100, silnik v1.1.0, AGP 9.5.3.
+- **Dokumentacja silnika** (`monkey-ball-rs`, osobny commit na `main`, bez nowego tagu): `PLAN.md`, `ARCHITECTURE.md` i `README.md` nie twierdzą już, że nic nie działało na telefonie. Wersja natywna działa na emulatorze i telefonie; WebView jeszcze nie powstał. Submoduł zostaje na `v1.1.0`, bo kod silnika się nie zmienił.

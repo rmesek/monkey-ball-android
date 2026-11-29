@@ -36,3 +36,4 @@ Opcjonalne:
 | 2026-11-17 | Przycisk zerowania żyroskopu działa także przytrzymany: wystarczy przechylić telefon i puścić |
 | 2026-11-29 | Druga aplikacja: ta sama gra w komponencie WebView (WebAssembly i WebGL2), do porównania z wersją natywną |
 | 2026-11-29 | Poprawki po niezależnym przeglądzie kodu; czas importu w pomiarach obu aplikacji |
+| 2026-11-29 | Import w WebView z kopii pliku (około 6 s zamiast ponad minuty); nakładka klatek mieści się na ekranie telefonu (silnik 1.1.2) |

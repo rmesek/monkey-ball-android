@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "mb-app"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "cpal",
  "glam",
@@ -870,18 +870,18 @@ dependencies = [
 
 [[package]]
 name = "mb-assets"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "ruzstd",
 ]
 
 [[package]]
 name = "mb-audio"
-version = "1.1.1"
+version = "1.1.2"
 
 [[package]]
 name = "mb-driver"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "mb-app",
  "mb-render",
@@ -894,22 +894,22 @@ dependencies = [
 
 [[package]]
 name = "mb-engine"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "mb-stage",
 ]
 
 [[package]]
 name = "mb-game"
-version = "1.1.1"
+version = "1.1.2"
 
 [[package]]
 name = "mb-gma"
-version = "1.1.1"
+version = "1.1.2"
 
 [[package]]
 name = "mb-render"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "bytemuck",
  "glam",
@@ -921,11 +921,11 @@ dependencies = [
 
 [[package]]
 name = "mb-stage"
-version = "1.1.1"
+version = "1.1.2"
 
 [[package]]
 name = "mb-tpl"
-version = "1.1.1"
+version = "1.1.2"
 
 [[package]]
 name = "memchr"

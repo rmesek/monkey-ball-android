@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
+import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -31,7 +33,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import java.io.ByteArrayInputStream
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -41,7 +46,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * monkey-ball-rs/docs/ANDROID_WEBVIEW.md:
  *  - the assets are served under an https address, so the page is a secure context and may keep the game
  *    data in its private file system (a file:// page would ask for the disc image at every start);
- *  - the page's file input opens the system's document picker;
+ *  - the page's file input opens the system's document picker, and gets a copy of the picked file in the
+ *    app's cache (the page reads a document's content:// address very slowly);
  *  - the system "back" goes back inside the game while the page has somewhere to go back to;
  *  - the page is paused with the activity, and loaded again if its renderer process dies;
  *  - full screen, the screen kept on, nothing from any other address.
@@ -59,9 +65,61 @@ class WebActivity : ComponentActivity() {
     private var fileRequest: ValueCallback<Array<Uri>>? = null
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        // Always answered, with null when the player cancels: otherwise the page's input stays dead.
-        fileRequest?.onReceiveValue(uri?.let { arrayOf(it) })
+        val request = fileRequest ?: return@registerForActivityResult
         fileRequest = null
+        // Always answered, with null when the player cancels: otherwise the page's input stays dead.
+        if (uri == null) {
+            request.onReceiveValue(null)
+            return@registerForActivityResult
+        }
+        Thread {
+            val start = System.nanoTime()
+            val file = copyToCache(uri)
+            copySeconds = if (file == null) 0.0 else (System.nanoTime() - start) / 1e9
+            runOnUiThread { request.onReceiveValue(arrayOf(file?.let(Uri::fromFile) ?: uri)) }
+        }.start()
+    }
+
+    /**
+     * The picked file, copied into the app's cache, or null if it could not be (no space): the page then reads
+     * the document itself, as slowly as before. The page reads the image a megabyte at a time (`Blob.slice`);
+     * from a document's content:// address every such read was so slow in the WebView that the import took
+     * 73 to 80 s on the emulator and about 2 minutes on a phone. From a file in the cache it takes 5 s, and
+     * the copy, straight from the document's file descriptor, 1.5 s. The copy lives as long as this activity:
+     * the page may read from it for the whole session (when its storage refused the game data).
+     */
+    /**
+     * Seconds the last copy took (0 when there was none). The page times its import from the file it is given,
+     * after the copy; the metrics add the copy, so the import counts from the picked file as in the native app.
+     */
+    @Volatile
+    private var copySeconds = 0.0
+
+    private fun copyToCache(uri: Uri): java.io.File? {
+        val dir = java.io.File(cacheDir, PICKED)
+        dir.deleteRecursively()
+        // The page shows the file's name ("Opening ..."): the document's, without anything that makes a path.
+        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { row ->
+            if (row.moveToFirst()) row.getString(0) else null
+        }?.replace('/', '_')?.takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "image"
+        val file = java.io.File(dir, name)
+        return try {
+            dir.mkdirs()
+            contentResolver.openFileDescriptor(uri, "r")!!.use { document ->
+                FileInputStream(document.fileDescriptor).channel.use { from ->
+                    FileOutputStream(file).channel.use { to ->
+                        val size = from.size()
+                        var done = 0L
+                        while (done < size) done += from.transferTo(done, size - done, to)
+                    }
+                }
+            }
+            file
+        } catch (e: Exception) {
+            Log.w(TAG, "the picked file was not copied, the page reads it directly", e)
+            dir.deleteRecursively()
+            null
+        }
     }
 
     /**
@@ -120,8 +178,8 @@ class WebActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             // Sound from the start, not only after the first touch.
             settings.mediaPlaybackRequiresUserGesture = false
-            // The page opens no file:// or content:// address itself; the picked file arrives through the
-            // file input.
+            // The page opens no file:// or content:// address itself; the picked file (its copy in the cache)
+            // arrives through the file input.
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.setSupportZoom(false)
@@ -216,6 +274,7 @@ class WebActivity : ComponentActivity() {
 
     override fun onDestroy() {
         dropPage()
+        java.io.File(cacheDir, PICKED).deleteRecursively()
         super.onDestroy()
     }
 
@@ -249,7 +308,14 @@ class WebActivity : ComponentActivity() {
             web.evaluateJavascript(PAGE_FIGURES) { json ->
                 val (wasm, import) = json.trim('"').split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
                 val memory = getString(R.string.metrics_memory, pss, wasm)
-                metrics?.text = if (import.isEmpty()) memory else getString(R.string.metrics_import, import) + "\n" + memory
+                metrics?.text = if (import.isEmpty()) {
+                    memory
+                } else {
+                    val page = import.toDouble()
+                    val total = String.format(Locale.ROOT, "%.1f", page + copySeconds)
+                    val copy = String.format(Locale.ROOT, "%.1f", copySeconds)
+                    getString(R.string.metrics_import, total, copy) + "\n" + memory
+                }
             }
             handler.postDelayed(this, 5000)
         }
@@ -261,6 +327,11 @@ class WebActivity : ComponentActivity() {
 
         /** The address Android reserves for an app's own files, as the WebView documentation suggests. */
         private const val HOST = "appassets.androidplatform.net"
+
+        /** The cache folder with the copy of the picked file. */
+        internal const val PICKED = "picked"
+
+        private const val TAG = "MonkeyBallWeb"
         internal const val PAGE = "https://$HOST/site/index.html"
 
         /**

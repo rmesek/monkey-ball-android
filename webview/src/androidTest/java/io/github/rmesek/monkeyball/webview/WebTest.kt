@@ -69,6 +69,13 @@ class WebTest {
         // Kept in the page's private file system, not played from the picked file.
         assertEquals("game data stored", "\"stored\"", js(scenario, "mbStats.mode"))
         assertTrue("the import's time is known", js(scenario, "mbStats.importMs > 0") == "true")
+        // Read from the app's copy of the file: from the document itself it took over a minute (5 s from the copy).
+        assertTrue("an import in under 30 s", js(scenario, "mbStats.importMs < 30000") == "true")
+        var picked: java.io.File? = null
+        scenario.onActivity { picked = java.io.File(it.cacheDir, WebActivity.PICKED) }
+        assertTrue("the copy of the picked file", picked!!.listFiles().orEmpty().any { it.length() > 0 })
+        scenario.close()
+        assertTrue("the copy is gone with the activity", !picked!!.exists())
     }
 
     @Test

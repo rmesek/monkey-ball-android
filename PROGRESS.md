@@ -5,7 +5,7 @@ Posłuży jako materiał do sprawozdania. Plan dalszych prac jest w [TODO.md](TO
 
 ## Wybrane podejście
 
-Silnik `monkey-ball-rs` (Rust, wgpu) jest dołączony jako submoduł git na tagu `v1.1.1` (wcześniej `v1.0.0` i `v1.1.0`). Aplikacja na Androida
+Silnik `monkey-ball-rs` (Rust, wgpu) jest dołączony jako submoduł git na tagu `v1.1.2` (wcześniej `v1.0.0`, `v1.1.0` i `v1.1.1`). Aplikacja na Androida
 to projekt Android Studio z aktywnością `GameActivity` (AndroidX Games). Silnik ładuje się jako biblioteka
 natywna `libmonkeyball.so`, zbudowana z małego crate'a `native/`.
 
@@ -32,7 +32,7 @@ Założenia:
 | NDK | 30.0.16248370 |
 | Rust | 1.100.0 (stable; na początku 1.98.1), targety `aarch64-linux-android` i `x86_64-linux-android` |
 | cargo-ndk | 4.1.2 |
-| monkey-ball-rs | v1.1.1 (`0fb3757`; wcześniej v1.1.0, a na początku v1.0.0, `802f518`) |
+| monkey-ball-rs | v1.1.2 (`63ba1c5`; wcześniej v1.1.1 i v1.1.0, a na początku v1.0.0, `802f518`) |
 
 ## Krok 1: projekt Android Studio (etap 0)
 
@@ -570,7 +570,7 @@ Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey B
 
 **Wersja 0.3.0.** Aplikacja natywna `versionCode` 4 (bez zmian w działaniu, ta sama wersja w obu APK), aplikacja WebView `versionCode` 1.
 
-**Telefon (podpisane APK 0.3.0, sprawdzone ręcznie).** Obie aplikacje działają. Jedyna różnica, jaką widać: import obrazu płyty w WebView trwa około 2 minut (na emulatorze 54–77 s). To koszt jednorazowy, bo dane gry zostają zapamiętane. Przyczyny po stronie przeglądarki, do zmierzenia w porównaniu: strona czyta plik kawałkami przez `File` (z URI dokumentu, przez proces przeglądarki), rozpakowuje Zstandard w WebAssembly w jednym wątku (strona bez własnych nagłówków nie może używać wątków) i zapisuje 144 MB do prywatnego systemu plików. Wersja natywna robi to samo kodem natywnym, z deskryptora pliku prosto do `game.pack`.
+**Telefon (podpisane APK 0.3.0, sprawdzone ręcznie).** Obie aplikacje działają. Jedyna różnica, jaką widać: import obrazu płyty w WebView trwa około 2 minut (na emulatorze 54–77 s). To koszt jednorazowy, bo dane gry zostają zapamiętane. Przyczynę zmierzył krok 28: wolne było czytanie pliku z adresu `content://` w WebView; od wersji z kroku 28 aplikacja podaje stronie kopię pliku i import trwa kilka sekund.
 
 ## Krok 26: przegląd kodu, czas importu, wersja 1.0.0
 
@@ -586,7 +586,7 @@ Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey B
 
 Świadomie bez zmian: brak przejścia na GLES w trakcie gry, gdy Vulkan się zgłasza, ale powierzchnia nie działa (żadne urządzenie tego nie pokazało, a zmiana dotyczyłaby sterownika silnika).
 
-**Czas importu w pomiarach.** Obie aplikacje pokazują w nakładce „Play with metrics” linię `import N s` po pierwszym imporcie i zapisują ją w logcat (`import: stored, N s`): od wybranego pliku do gotowych danych gry. Pierwszy odczyt na emulatorze: **natywnie 1,0 s, w WebView 55,8 s**. Różnica jest dużo większa niż sama wolniejsza dekompresja w WebAssembly, więc najwięcej kosztuje najpewniej czytanie pliku kawałkami przez przeglądarkę i sprawdzenie całej paczki po zapisie (krok 25). Do potwierdzenia w pomiarach.
+**Czas importu w pomiarach.** Obie aplikacje pokazują w nakładce „Play with metrics” linię `import N s` po pierwszym imporcie i zapisują ją w logcat (`import: stored, N s`): od wybranego pliku do gotowych danych gry. Pierwszy odczyt na emulatorze: **natywnie 1,0 s, w WebView 55,8 s**. Przyczynę i poprawkę opisuje krok 28 (czytanie pliku z adresu `content://`; z kopii pliku import trwa około 6 s).
 
 **Procedura pomiarów** jest w TODO.md, etap 4: co, gdzie i jakim poleceniem mierzyć.
 
@@ -609,3 +609,28 @@ $stats"`), bez kolekcji Kotlina. Wersja WebView 1.0.0 z pomiarami przeszła impo
 
 **Wydanie 1.0.0 zastąpione poprawionym** (wydanie było na GitHubie niecałą godzinę): aplikacja natywna nadal nazywa się 1.0.0, ale ma `versionCode` 6, więc instaluje się jako aktualizacja na pierwszy APK 1.0.0 (`versionCode` 5) z zachowaniem danych gry i zapisów. WebView zostaje przy pierwszym APK 1.0.0 (`versionCode` 2), bo jego kod się nie zmienił. Tag `v1.0.0` wskazuje commit z poprawką. Pod nazwą 1.0.0 istniały przez chwilę dwa różne APK natywne, więc w pomiarach podawać `versionCode` 6 albo sumę SHA-256 pliku z wydania.
 
+
+## Krok 28: import w WebView z kopii pliku, nakładka na wąskim ekranie, 1.0.0 wydana ponownie
+
+**Import w WebView.** Import obrazu płyty trwał w WebView 73–80 s na emulatorze i około 2 minut na telefonie (natywnie około 1 s). Opis przyczyn z kroków 25 i 26 (WebAssembly bez SIMD, sprawdzenie paczki, zapis do OPFS) był domysłem i okazał się błędny. Pomiar na emulatorze (Pixel_9, ten sam plik RVZ 497 MB):
+
+| Wariant | Kopia pliku | Import na stronie | Razem |
+|---|---|---|---|
+| Plik z pickera podany stronie jako `content://` (1.0.0) | – | 79,8 s; z rozgrzanym cache plików 73,2 s | 73–80 s |
+| Kopia do cache aplikacji zwykłym strumieniem | 15,4 s | 8,9 s | 24 s |
+| Kopia do cache z deskryptora pliku (`FileChannel.transferTo`) | 1,4–1,6 s | 4,8–4,9 s | około 6 s |
+
+Strona czyta obraz kawałkami po około 1 MB (`Blob.slice` i `FileReaderSync` w workerze). Z adresu `content://` każdy taki odczyt w WebView był bardzo wolny. Z pliku w pamięci aplikacji strona importuje w 5 s, tak jak przeglądarka na komputerze (1,3 s w dokumentacji silnika). WebAssembly, sprawdzenie paczki i zapis do OPFS kosztują razem tylko te kilka sekund.
+
+**Poprawka** (`WebActivity.copyToCache`): po wyborze pliku aplikacja kopiuje go w tle do `cache/picked/` (pod nazwą dokumentu, którą strona pokazuje) i podaje stronie `file://` tej kopii. Działa przy wyłączonym `allowFileAccess`. Gdy kopia się nie uda (na przykład brak miejsca), strona dostaje dokument jak wcześniej. Kopia znika razem z aktywnością, bo bez zapisanych danych gry strona czyta z niej przez całą sesję. Nakładka „Play with metrics” pokazuje `import N s (copy M s)`: N liczone od wybranego pliku, razem z kopią, tak jak w aplikacji natywnej.
+
+**Nakładka klatek na wąskim ekranie.** Na telefonie górna nakładka strony (`?fps=1`) wychodziła poza ekran, bo element miał `white-space: pre`. Poprawka jest w silniku (wersja 1.1.2): linie zawijają się w szerokości ekranu, a test przeglądarki silnika sprawdza to na ekranie wielkości telefonu. Ten sam silnik opisuje też kopię pliku w poradniku `docs/ANDROID_WEBVIEW.md`.
+
+**Dwie poprawki silnika przy okazji (też 1.1.2).** Wygaszone strzałki przewijania listy w menu (w obu aplikacjach) miały jasne poziome paski: strzałka składa się z siedmiu pasków, które nachodziły na siebie o pół piksela, a przy przezroczystym kolorze nakładka była jaśniejsza. Teraz paski stykają się na pełnych pikselach. Test przeglądarki silnika włącza emulację fokusu (`Emulation.setFocusEmulationEnabled`), bo kliknięcie innego okna w trakcie testu pauzowało grę i psuło przebieg.
+
+**Sprawdzone na emulatorze:**
+- testy `WebTest`: 8 zielonych; test importu sprawdza czas poniżej 30 s, kopię w cache i jej usunięcie po zamknięciu aktywności;
+- lint;
+- build release (R8) podpisany kluczem debug: import 6,7 s (w tym kopia 1,6 s), menu i nakładka bez awarii.
+
+**Wydanie 1.0.0 zastąpione ponownie,** całe, bo 1.0.0 ma być wersją do pomiarów. WebView ma `versionCode` 3, aplikacja natywna `versionCode` 7. Obie są zbudowane z silnikiem 1.1.2, więc poprawione strzałki ma też aplikacja natywna (jej własny kod się nie zmienił). Obie instalują się jako aktualizacja na wcześniejsze APK 1.0.0. W pomiarach podawać `versionCode` albo sumę SHA-256 pliku z wydania.

@@ -28,7 +28,7 @@ monkey-ball-android/
   webview/          aplikacja WebView (etap 5)
   gradle/, settings.gradle.kts, build.gradle.kts, gradlew
   native/           crate Rust typu cdylib: android_main, Platform, funkcje JNI
-  monkey-ball-rs/   submoduł z silnikiem na tagu v1.1.1
+  monkey-ball-rs/   submoduł z silnikiem na tagu v1.1.2
 ```
 
 ## Etap 0: środowisko
@@ -130,13 +130,13 @@ Stan emulatora na start: obie aplikacje z wydania 1.0.0 zainstalowane, bez danyc
   - `app_webview` poza kopią w chmurze.
 - [x] Skrót „Play with metrics”: strona z `?fps=1` i linia pamięci od aplikacji.
 - [x] Testy `WebTest` (8) na emulatorze.
-- [x] Telefon: sprawdzenie ręczne APK 0.3.0 (import, zapamiętane dane gry, dźwięk, dotyk, żyroskop); import trwa około 2 minut.
+- [x] Telefon: sprawdzenie ręczne APK 0.3.0 (import, zapamiętane dane gry, dźwięk, dotyk, żyroskop); import trwał około 2 minut (poprawione w kroku 28: kopia pliku, około 6 s na emulatorze).
 - [ ] Pomiary i porównanie obu wariantów: etap 4 powyżej.
 
 ## Raport
 
-- [ ] Materiał: PROGRESS.md (kroki 1–27 i pomiary), README (wymagania, postęp, porównanie), dokumentacja silnika (`monkey-ball-rs/docs`).
+- [ ] Materiał: PROGRESS.md (kroki 1–28 i pomiary), README (wymagania, postęp, porównanie), dokumentacja silnika (`monkey-ball-rs/docs`).
 - [ ] Wymagania z README po kolei: co zrobione i jak sprawdzone (wszystkie obowiązkowe i opcjonalne są spełnione; porównanie po pomiarach).
-- [ ] Wnioski z porównania: wydajność, pamięć, rozmiar, czas importu (natywnie około 1 s, WebView około 55 s na emulatorze i około 2 minut na telefonie), możliwości (Vulkan i GLES wobec WebGL2, blokada obrotu przy żyroskopie, pomiar pamięci renderera).
-- [ ] Problemy i ich rozwiązania (PROGRESS.md: m.in. kroki 11, 12, 19, 22, 25, 27).
+- [ ] Wnioski z porównania: wydajność, pamięć, rozmiar, czas importu (natywnie około 1 s, WebView około 6 s na emulatorze z kopią pliku; wcześniej 73–80 s z adresu `content://`, krok 28), możliwości (Vulkan i GLES wobec WebGL2, blokada obrotu przy żyroskopie, pomiar pamięci renderera).
+- [ ] Problemy i ich rozwiązania (PROGRESS.md: m.in. kroki 11, 12, 19, 22, 25, 27, 28).
 

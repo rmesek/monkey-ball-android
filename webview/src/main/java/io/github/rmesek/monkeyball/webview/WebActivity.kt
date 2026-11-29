@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -92,13 +93,16 @@ class WebActivity : ComponentActivity() {
      * the document itself, as slowly as before. The page reads the image a megabyte at a time (`Blob.slice`);
      * from a document's content:// address every such read was so slow in the WebView that the import took
      * 73 to 80 s on the emulator and about 2 minutes on a phone. From a file in the cache it takes 5 s, and
-     * the copy, straight from the document's file descriptor, 1.5 s. The copy lives as long as this activity:
-     * the page may read from it for the whole session (when its storage refused the game data). It goes in
-     * onDestroy, or at the next start when the system ended the process without onDestroy (onCreate).
+     * the copy, straight from the document's file descriptor, 1.5 s.
+     *
+     * The copy (about 500 MB) is kept only while the page may still read it: it goes as soon as the page has
+     * stored the game data (Chrome.onConsoleMessage), with every new page (showPage: a new page has no file
+     * from before, also after the system ended the process), with the activity (onDestroy) and at the next
+     * pick. Only a page whose storage refused the game data reads the copy for the whole session.
      */
     private fun copyToCache(uri: Uri): java.io.File? {
         val dir = java.io.File(cacheDir, PICKED)
-        dir.deleteRecursively()
+        dropCopy()
         // The page shows the file's name ("Opening ..."): the document's, without anything that makes a path.
         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { row ->
             if (row.moveToFirst()) row.getString(0) else null
@@ -118,9 +122,14 @@ class WebActivity : ComponentActivity() {
             file
         } catch (e: Exception) {
             Log.w(TAG, "the picked file was not copied, the page reads it directly", e)
-            dir.deleteRecursively()
+            dropCopy()
             null
         }
+    }
+
+    /** The copy of the picked file, if any, deleted. */
+    private fun dropCopy() {
+        java.io.File(cacheDir, PICKED).deleteRecursively()
     }
 
     /**
@@ -154,9 +163,6 @@ class WebActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        // A copy of a picked file left by a process the system ended (no onDestroy): about 500 MB that nothing
-        // reads any more, since the new page has no file from before.
-        java.io.File(cacheDir, PICKED).deleteRecursively()
         showPage()
     }
 
@@ -176,6 +182,9 @@ class WebActivity : ComponentActivity() {
      */
     @SuppressLint("SetJavaScriptEnabled")
     private fun showPage() {
+        // A new page has no file from before: a copy left by the page it replaces, or by a process the system
+        // ended without onDestroy, is read by nothing any more.
+        dropCopy()
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             // localStorage: where the page keeps the saves when its private file system is missing.
@@ -260,6 +269,16 @@ class WebActivity : ComponentActivity() {
             pickFile.launch(arrayOf("*/*"))
             return true
         }
+
+        /**
+         * "import: stored, 5.3 s" (monkey-ball-rs web/main.js) comes once the game data is stored and the game
+         * runs from it, with the import's worker stopped: the copy of the picked file is read by nothing any
+         * more. ("import: live" keeps it: that page plays from the file for the whole session.)
+         */
+        override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+            if (message.message().startsWith("import: stored")) dropCopy()
+            return super.onConsoleMessage(message)
+        }
     }
 
     // The page is hidden while the activity is not in front: no frames, no sound, a running stage paused.
@@ -278,7 +297,7 @@ class WebActivity : ComponentActivity() {
 
     override fun onDestroy() {
         dropPage()
-        java.io.File(cacheDir, PICKED).deleteRecursively()
+        dropCopy()
         super.onDestroy()
     }
 

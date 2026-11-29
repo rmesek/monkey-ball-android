@@ -85,7 +85,7 @@ monkey-ball-android/
 
 ## Etap 4: pomiary i porównanie
 
-Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji (natywna `versionCode` 7, WebView `versionCode` 3, silnik 1.1.2; krok 28; WebView `versionCode` 4 z kroku 30 zmienia tylko sprzątanie pamięci podręcznej). Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie).
+Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji (natywna `versionCode` 7, WebView `versionCode` 3, silnik 1.1.2; krok 28; WebView `versionCode` 5 z kroku 30 zmienia tylko usuwanie kopii obrazu płyty). Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie).
 
 Zasady:
 - Zawsze ten sam etap: Beginner, etap 1, kulka stoi (bez dotykania ekranu), odczyt około 30 s od startu etapu.

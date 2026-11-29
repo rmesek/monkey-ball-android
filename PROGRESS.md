@@ -594,3 +594,18 @@ Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey B
 
 **Wersja 1.0.0** obu aplikacji (natywna `versionCode` 5, WebView `versionCode` 2): ostatnie wydanie projektu.
 
+## Krok 27: wersja 1.0.1, awaria pomiarów w wydaniu natywnym
+
+**Objaw (zgłoszony z telefonu):** aplikacja natywna 1.0.0 uruchomiona skrótem „Play with metrics” zamykała się. Odtworzone na emulatorze na tym samym APK: gra działała do pierwszego podsumowania pomiarów (5 s etapu), a wtedy wątek UI padał: `java.lang.IllegalAccessError: Class kotlin.collections.b extended by class y5 is inaccessible`.
+
+**Przyczyna:** nowa linia z kroku 26 w `MetricsOverlay.show` składała tekst przez `listOfNotNull(...).joinToString(...)`. Build release przepuszcza biblioteki Kotlina przez optymalizację R8 (`packageScope` w `app/build.gradle.kts`), a ta przeniosła używane przez to wywołanie klasy tak, że aplikacja nie mogła do nich sięgnąć. W buildzie debug (bez R8) wszystko działało, więc testy instrumentacyjne, które budują debug, tego nie wykryły.
+
+**Poprawka:** zwykłe łączenie napisów (`"$import
+$stats"`), bez kolekcji Kotlina. Wersja WebView 1.0.0 z pomiarami przeszła import i etap bez awarii, więc jej kod zostaje bez zmian.
+
+**Sprawdzone:** build release poprawionej wersji podpisany kluczem debug Android Studio, na emulatorze: import (1,0 s), etap, ponad 25 s pomiarów bez awarii, nakładka z czasem importu, klatkami i pamięcią. WebView 1.0.0 (podpisany APK z wydania): import 53,7 s, etap około 60 FPS, nakładka działa. Testy natywne: 16 zielonych.
+
+**Wniosek na przyszłość:** przed wydaniem uruchamiać build release (z R8), a nie tylko debug, przez ścieżki, które zmieniły się w kodzie Kotlina.
+
+**Wersja 1.0.1** obu aplikacji (natywna `versionCode` 6, WebView `versionCode` 3, kod WebView bez zmian), żeby obie były w tej samej wersji.
+

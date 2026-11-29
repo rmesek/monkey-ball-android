@@ -79,7 +79,7 @@ monkey-ball-android/
 
 ## Etap 4: pomiary i porównanie (faza raportu, bez zmian w kodzie)
 
-Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji. Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie), zawsze na tym samym etapie: Beginner, etap 1, kulka stoi, około 30 s od startu etapu. Bez pomiaru baterii (zbyt zależny od profili wydajności telefonu) i bez eksportu do pliku.
+Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.1 obu aplikacji. Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie), zawsze na tym samym etapie: Beginner, etap 1, kulka stoi, około 30 s od startu etapu. Bez pomiaru baterii (zbyt zależny od profili wydajności telefonu) i bez eksportu do pliku.
 
 **Emulator Pixel_9** (liczby względne; uruchamiany jako osobne okno: `emulator -avd Pixel_9`, nie w panelu Android Studio, bo panel spowalnia go mniej więcej o połowę, PROGRESS.md, krok 11):
 - [ ] Import: pierwszy start ze skrótu „Play with metrics”, wybór obrazu z Downloads; nakładka pokazuje `import N s` (natywny: od wybranego pliku do zapisanego `game.pack`; WebView: od wybranego pliku do zapisanej i sprawdzonej paczki). To samo w logcat: `import: stored, N s`.

@@ -61,7 +61,10 @@ internal class MetricsOverlay(private val activity: Activity) {
         // slow frame in the very numbers it is shown with.
         val memory = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
         val stats = activity.getString(R.string.metrics_memory, summary, memory.totalPss / 1024)
-        view.text = listOfNotNull(importLine, stats).joinToString("\n")
+        // Plain string concatenation: `listOfNotNull(...).joinToString()` crashed the release build here (R8's
+        // optimization of kotlin.collections left a class the app could not access: IllegalAccessError).
+        val import = importLine
+        view.text = if (import == null) stats else "$import\n$stats"
     }
 
     companion object {

@@ -726,3 +726,17 @@ Grafika: natywnie Vulkan przez `Goldfish GFXStream (NVIDIA GeForce RTX 4080)`, O
 - CPU: WebView około 5 razy więcej niż natywny Vulkan (83 % wobec 16 % rdzenia); proces aplikacji WebView liczy też wątek GPU przeglądarki, który WebView uruchamia w procesie aplikacji.
 - Rozmiar: APK WebView jest 10 razy mniejszy (silnik graficzny i dźwięk daje system); po imporcie dane obu aplikacji są podobne (144 i 149 MB).
 - `render` natywny i webowy znaczą co innego (krok 29), a rozdzielczość rysowania jest różna (1080 x 2424 wobec 822 x 1845).
+
+## Krok 31: WebView bez obejść, 1.0.0 wydana ponownie
+
+**Decyzja.** Aplikacja WebView ma pokazywać WebView takie, jakie jest, z tym, co robi każda aplikacja z WebView, bez obejść cudzych błędów. Kopia wybranego pliku (kroki 28–30) i jej usuwanie zostały wycofane. Zostały standardowe mechanizmy: strona pod adresem https z plików APK (bezpieczny kontekst, dane gry w prywatnym systemie plików strony), wybór pliku przez systemowy picker dokumentów, przycisk wstecz przez `mbBack()` strony, pauza strony razem z aktywnością (bez muzyki w tle), nowa strona po śmierci procesu renderera, pełny ekran, ekran włączony, blokada innych adresów, skrót „Play with metrics”. Kod `WebActivity` jest taki jak przed krokiem 28 (`cc645a9`), poza komentarzem przy wyborze pliku; WebView `versionCode` 6, nadal wersja 1.0.0.
+
+**Długi import to cecha przeglądarki, nie błąd gry ani portu.** Strona czyta obraz płyty kawałkami (`Blob.slice`), tak samo w przeglądarce na komputerze, gdzie import trwa 1,3 s. Na Androidzie Chromium, czyli silnik przeglądarki w WebView i w Chrome, przy każdym odczycie dokumentu `content://` od nowa sprawdza i otwiera dokument (około 66 wywołań między procesami, 40–70 ms na odczyt; krok 28). Chrome na Androidzie importuje tak samo wolno (55,3 s na emulatorze). Ani silnik gry, ani kod aplikacji nie mają na to wpływu; aplikacja natywna czyta ten sam plik prosto z deskryptora i importuje w około 1 s.
+
+**Import w wariancie bez kopii:**
+- emulator (build release z R8 podpisany kluczem debug, 3 pomiary, nakładka „Play with metrics”): 56,9 s (55,7–59,7);
+- telefon Samsung Galaxy S23: 104,3 s, jeden pomiar (zrzut ekranu z 2026-11-29, WebView 1.0.0 `versionCode` 2, ta sama ścieżka bez kopii).
+
+Wartości importu WebView w krokach 29 i 30 (4,0 s na telefonie, 5,3 s na emulatorze) dotyczą wariantu z kopią (`versionCode` 3–5). Pozostałe pomiary z tych kroków (klatki, pamięć, CPU, start, rozmiar) kopia nie zmieniała, bo działała tylko podczas importu; tabela w README podaje import bez kopii.
+
+**Sprawdzone:** testy `WebTest` 8 zielonych (test importu 68,8 s; za pierwszym razem nie przeszedł, bo ekran emulatora wygasł w trakcie testów i picker się nie otworzył); lint bez uwag; build release z R8: trzy importy i nakładka bez awarii.

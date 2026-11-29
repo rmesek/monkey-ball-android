@@ -5,7 +5,7 @@ Co i jak zostało zrobione: [PROGRESS.md](PROGRESS.md).
 ## Co zostało (stan na 2026-11-29)
 
 Implementacja jest skończona: wydanie 1.0.0 na GitHubie (dwa APK), sprawdzone na emulatorze i na telefonie.
-Pomiary są zebrane: porównanie w README, szczegóły w PROGRESS.md (krok 29: telefon, krok 30: emulator).
+Pomiary są zebrane: porównanie w README, szczegóły w PROGRESS.md (krok 29: telefon, krok 30: emulator, krok 31: import WebView bez kopii pliku).
 Został **raport** (sprawozdanie), gdy prowadzący poda wymagania: sekcja „Raport” na końcu.
 
 Podejście: aplikacja w Kotlinie oparta na `GameActivity` z AndroidX Games. Silnik w Ruście (wgpu, Vulkan, GLES
@@ -85,7 +85,7 @@ monkey-ball-android/
 
 ## Etap 4: pomiary i porównanie
 
-Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji (natywna `versionCode` 7, WebView `versionCode` 3, silnik 1.1.2; krok 28; WebView `versionCode` 5 z kroku 30 zmienia tylko usuwanie kopii obrazu płyty). Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie).
+Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji (natywna `versionCode` 7, WebView `versionCode` 3, silnik 1.1.2; krok 28; WebView `versionCode` 6 z kroku 31 jest bez kopii pliku: import mierzony na niej, reszta pomiarów na `versionCode` 3). Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie).
 
 Zasady:
 - Zawsze ten sam etap: Beginner, etap 1, kulka stoi (bez dotykania ekranu), odczyt około 30 s od startu etapu.
@@ -137,8 +137,8 @@ Emulator: wyniki w PROGRESS.md, krok 30. Start do menu mierzony nagraniem ekranu
 
 ## Raport
 
-- [ ] Materiał: PROGRESS.md (kroki 1–28 i pomiary), README (wymagania, postęp, porównanie), dokumentacja silnika (`monkey-ball-rs/docs`).
+- [ ] Materiał: PROGRESS.md (kroki 1–31 i pomiary), README (wymagania, postęp, porównanie), dokumentacja silnika (`monkey-ball-rs/docs`).
 - [ ] Wymagania z README po kolei: co zrobione i jak sprawdzone (wszystkie obowiązkowe i opcjonalne są spełnione; porównanie po pomiarach).
-- [ ] Wnioski z porównania: wydajność, pamięć, rozmiar, czas importu (natywnie około 1 s, WebView około 6 s na emulatorze z kopią pliku; wcześniej 73–80 s z adresu `content://`, krok 28), możliwości (Vulkan i GLES wobec WebGL2, blokada obrotu przy żyroskopie, pomiar pamięci renderera).
-- [ ] Problemy i ich rozwiązania (PROGRESS.md: m.in. kroki 11, 12, 19, 22, 25, 27, 28).
+- [ ] Wnioski z porównania: wydajność, pamięć, rozmiar, czas importu (natywnie około 1 s, WebView 57 s na emulatorze i 104 s na telefonie przez sposób czytania plików w Chromium, nie przez grę ani port; z kopią pliku 4–5 s; kroki 28 i 31), możliwości (Vulkan i GLES wobec WebGL2, blokada obrotu przy żyroskopie, pomiar pamięci renderera).
+- [ ] Problemy i ich rozwiązania (PROGRESS.md: m.in. kroki 11, 12, 19, 22, 25, 27, 28, 31).
 

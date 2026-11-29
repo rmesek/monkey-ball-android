@@ -69,21 +69,11 @@ class WebTest {
         // Kept in the page's private file system, not played from the picked file.
         assertEquals("game data stored", "\"stored\"", js(scenario, "mbStats.mode"))
         assertTrue("the import's time is known", js(scenario, "mbStats.importMs > 0") == "true")
-        // Read from the app's copy of the file: from the document itself it took over a minute (5 s from the copy).
-        assertTrue("an import in under 30 s", js(scenario, "mbStats.importMs < 30000") == "true")
-        // The copy of the picked file (about 500 MB) is gone as soon as the game data is stored.
-        val picked = File(instrumentation.targetContext.cacheDir, WebActivity.PICKED)
-        waitFor(scenario, "the copy of the picked file removed after the import", 10) { !picked.exists() }
     }
 
     @Test
     fun laterStartsGoStraightToTheMenu() {
-        // A copy of a picked file left behind when the system ended the process (onDestroy never ran).
-        val leftover = File(File(instrumentation.targetContext.cacheDir, WebActivity.PICKED), "left.rvz")
-        leftover.parentFile!!.mkdirs()
-        leftover.writeBytes(ByteArray(4096))
         val scenario = ActivityScenario.launch(WebActivity::class.java)
-        assertTrue("a copy left from before is removed at the start", !leftover.parentFile!!.exists())
         waitForTitle(scenario)
         assertTrue("no metrics on a normal start", metricsText(scenario) == null)
         assertEquals(emptyList<String>(), refused(scenario))

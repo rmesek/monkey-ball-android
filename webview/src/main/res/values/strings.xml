@@ -8,7 +8,6 @@
     <!-- Memory, every 5 s, in MB: this app's process (PSS; the WebView's renderer is a process of its own,
          not counted) and the game's WebAssembly memory. -->
     <string name="metrics_memory">app %1$d MB (PSS) | wasm %2$s MB</string>
-    <!-- After a first import in this run: from the picked file to the game data stored, and of that the
-         app's copy of the file. -->
-    <string name="metrics_import">import %1$s s (copy %2$s s)</string>
+    <!-- After a first import in this run: from the picked file to the game data stored. -->
+    <string name="metrics_import">import %1$s s</string>
 </resources>

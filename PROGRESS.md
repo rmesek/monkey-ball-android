@@ -570,3 +570,5 @@ Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey B
 
 **Wersja 0.3.0.** Aplikacja natywna `versionCode` 4 (bez zmian w działaniu, ta sama wersja w obu APK), aplikacja WebView `versionCode` 1.
 
+**Telefon (podpisane APK 0.3.0, sprawdzone ręcznie).** Obie aplikacje działają. Jedyna różnica, jaką widać: import obrazu płyty w WebView trwa około 2 minut (na emulatorze 54–77 s). To koszt jednorazowy, bo dane gry zostają zapamiętane. Przyczyny po stronie przeglądarki, do zmierzenia w porównaniu: strona czyta plik kawałkami przez `File` (z URI dokumentu, przez proces przeglądarki), rozpakowuje Zstandard w WebAssembly w jednym wątku (strona bez własnych nagłówków nie może używać wątków) i zapisuje 144 MB do prywatnego systemu plików. Wersja natywna robi to samo kodem natywnym, z deskryptora pliku prosto do `game.pack`.
+

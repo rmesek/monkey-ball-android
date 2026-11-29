@@ -572,7 +572,7 @@ Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey B
 
 **Telefon (podpisane APK 0.3.0, sprawdzone ręcznie).** Obie aplikacje działają. Jedyna różnica, jaką widać: import obrazu płyty w WebView trwa około 2 minut (na emulatorze 54–77 s). To koszt jednorazowy, bo dane gry zostają zapamiętane. Przyczyny po stronie przeglądarki, do zmierzenia w porównaniu: strona czyta plik kawałkami przez `File` (z URI dokumentu, przez proces przeglądarki), rozpakowuje Zstandard w WebAssembly w jednym wątku (strona bez własnych nagłówków nie może używać wątków) i zapisuje 144 MB do prywatnego systemu plików. Wersja natywna robi to samo kodem natywnym, z deskryptora pliku prosto do `game.pack`.
 
-## Krok 26: wersja 1.0.0, ostatnia
+## Krok 26: przegląd kodu, czas importu, wersja 1.0.0
 
 **Silnik v1.1.1.** Wydanie samej dokumentacji, bez zmian w kodzie od 1.1.0: `ANDROID_WEBVIEW.md` opisuje, co pokazał emulator (przycisk wstecz przez `mbBack()`, klawisze z `adb` bez `code`), a `PLAN.md`, `ARCHITECTURE.md` i README mówią, że obie wersje aplikacji działają. Bramki silnika zielone (550 testów, wasm 4 005 575 B z budżetu 4 127 298, 93 sprawdzenia w Chrome 158). Submoduł na `v1.1.1`.
 
@@ -588,13 +588,13 @@ Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey B
 
 **Czas importu w pomiarach.** Obie aplikacje pokazują w nakładce „Play with metrics” linię `import N s` po pierwszym imporcie i zapisują ją w logcat (`import: stored, N s`): od wybranego pliku do gotowych danych gry. Pierwszy odczyt na emulatorze: **natywnie 1,0 s, w WebView 55,8 s**. Różnica jest dużo większa niż sama wolniejsza dekompresja w WebAssembly, więc najwięcej kosztuje najpewniej czytanie pliku kawałkami przez przeglądarkę i sprawdzenie całej paczki po zapisie (krok 25). Do potwierdzenia w pomiarach.
 
-**Procedura pomiarów** jest w TODO.md, etap 4: co, gdzie i jakim poleceniem mierzyć, na APK 1.0.0, bez dalszych zmian w kodzie.
+**Procedura pomiarów** jest w TODO.md, etap 4: co, gdzie i jakim poleceniem mierzyć.
 
 **Sprawdzone:** `clippy -D warnings` bez uwag, lint obu modułów (tylko znane nowsze wersje bibliotek), 16 testów natywnych i 8 testów WebView zielonych na emulatorze, linia `import` w obu nakładkach sprawdzona ręcznie.
 
-**Wersja 1.0.0** obu aplikacji (natywna `versionCode` 5, WebView `versionCode` 2): ostatnie wydanie projektu.
+**Wersja 1.0.0** obu aplikacji (natywna `versionCode` 5, WebView `versionCode` 2).
 
-## Krok 27: wersja 1.0.1, awaria pomiarów w wydaniu natywnym
+## Krok 27: awaria pomiarów w wydaniu natywnym, 1.0.0 wydana ponownie
 
 **Objaw (zgłoszony z telefonu):** aplikacja natywna 1.0.0 uruchomiona skrótem „Play with metrics” zamykała się. Odtworzone na emulatorze na tym samym APK: gra działała do pierwszego podsumowania pomiarów (5 s etapu), a wtedy wątek UI padał: `java.lang.IllegalAccessError: Class kotlin.collections.b extended by class y5 is inaccessible`.
 
@@ -607,5 +607,5 @@ $stats"`), bez kolekcji Kotlina. Wersja WebView 1.0.0 z pomiarami przeszła impo
 
 **Wniosek na przyszłość:** przed wydaniem uruchamiać build release (z R8), a nie tylko debug, przez ścieżki, które zmieniły się w kodzie Kotlina.
 
-**Wersja 1.0.1** obu aplikacji (natywna `versionCode` 6, WebView `versionCode` 3, kod WebView bez zmian), żeby obie były w tej samej wersji.
+**Wydanie 1.0.0 zastąpione poprawionym** (wydanie było na GitHubie niecałą godzinę): aplikacja natywna nadal nazywa się 1.0.0, ale ma `versionCode` 6, więc instaluje się jako aktualizacja na pierwszy APK 1.0.0 (`versionCode` 5) z zachowaniem danych gry i zapisów. WebView zostaje przy pierwszym APK 1.0.0 (`versionCode` 2), bo jego kod się nie zmienił. Tag `v1.0.0` wskazuje commit z poprawką. Pod nazwą 1.0.0 istniały przez chwilę dwa różne APK natywne, więc w pomiarach podawać `versionCode` 6 albo sumę SHA-256 pliku z wydania.
 

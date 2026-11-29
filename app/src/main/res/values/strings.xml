@@ -14,4 +14,6 @@
     <string name="metrics_waiting">Metrics: the first after 5 s in a stage</string>
     <!-- The engine's summary, then the app's memory in MB. -->
     <string name="metrics_memory">%1$s\nmemory %2$d MB (PSS)</string>
+    <!-- The first import's time: from the picked file to the game data ready. -->
+    <string name="metrics_import">import %1$s s</string>
 </resources>

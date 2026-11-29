@@ -35,3 +35,4 @@ Opcjonalne:
 | 2026-11-15 | Pomiar wydajności na telefonie: statystyki na ekranie, włączane skrótem „Play with metrics” |
 | 2026-11-17 | Przycisk zerowania żyroskopu działa także przytrzymany: wystarczy przechylić telefon i puścić |
 | 2026-11-29 | Druga aplikacja: ta sama gra w komponencie WebView (WebAssembly i WebGL2), do porównania z wersją natywną |
+| 2026-11-29 | Wersja 1.0.0, ostatnia: poprawki po niezależnym przeglądzie kodu i czas importu w pomiarach obu aplikacji |

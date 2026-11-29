@@ -5,7 +5,7 @@ Posłuży jako materiał do sprawozdania. Plan dalszych prac jest w [TODO.md](TO
 
 ## Wybrane podejście
 
-Silnik `monkey-ball-rs` (Rust, wgpu) jest dołączony jako submoduł git na tagu `v1.1.0` (wcześniej `v1.0.0`). Aplikacja na Androida
+Silnik `monkey-ball-rs` (Rust, wgpu) jest dołączony jako submoduł git na tagu `v1.1.1` (wcześniej `v1.0.0` i `v1.1.0`). Aplikacja na Androida
 to projekt Android Studio z aktywnością `GameActivity` (AndroidX Games). Silnik ładuje się jako biblioteka
 natywna `libmonkeyball.so`, zbudowana z małego crate'a `native/`.
 
@@ -32,7 +32,7 @@ Założenia:
 | NDK | 30.0.16248370 |
 | Rust | 1.100.0 (stable; na początku 1.98.1), targety `aarch64-linux-android` i `x86_64-linux-android` |
 | cargo-ndk | 4.1.2 |
-| monkey-ball-rs | v1.1.0 (`789455f`; na początku v1.0.0, `802f518`) |
+| monkey-ball-rs | v1.1.1 (`0fb3757`; wcześniej v1.1.0, a na początku v1.0.0, `802f518`) |
 
 ## Krok 1: projekt Android Studio (etap 0)
 
@@ -571,4 +571,26 @@ Druga aplikacja w tym samym projekcie: moduł `webview/`, osobny APK „Monkey B
 **Wersja 0.3.0.** Aplikacja natywna `versionCode` 4 (bez zmian w działaniu, ta sama wersja w obu APK), aplikacja WebView `versionCode` 1.
 
 **Telefon (podpisane APK 0.3.0, sprawdzone ręcznie).** Obie aplikacje działają. Jedyna różnica, jaką widać: import obrazu płyty w WebView trwa około 2 minut (na emulatorze 54–77 s). To koszt jednorazowy, bo dane gry zostają zapamiętane. Przyczyny po stronie przeglądarki, do zmierzenia w porównaniu: strona czyta plik kawałkami przez `File` (z URI dokumentu, przez proces przeglądarki), rozpakowuje Zstandard w WebAssembly w jednym wątku (strona bez własnych nagłówków nie może używać wątków) i zapisuje 144 MB do prywatnego systemu plików. Wersja natywna robi to samo kodem natywnym, z deskryptora pliku prosto do `game.pack`.
+
+## Krok 26: wersja 1.0.0, ostatnia
+
+**Silnik v1.1.1.** Wydanie samej dokumentacji, bez zmian w kodzie od 1.1.0: `ANDROID_WEBVIEW.md` opisuje, co pokazał emulator (przycisk wstecz przez `mbBack()`, klawisze z `adb` bez `code`), a `PLAN.md`, `ARCHITECTURE.md` i README mówią, że obie wersje aplikacji działają. Bramki silnika zielone (550 testów, wasm 4 005 575 B z budżetu 4 127 298, 93 sprawdzenia w Chrome 158). Submoduł na `v1.1.1`.
+
+**Niezależny przegląd kodu** (osobny agent, bez kontekstu tej pracy, tylko czytanie kodu). Błędów powodujących awarię w zwykłym użyciu nie znalazł. Poprawione:
+- *Błąd krytyczny bez komunikatu.* Po błędzie (np. utrata urządzenia graficznego) aktywność pokazuje toast, ale `android_main` kończył proces (`_exit`) od razu, więc toast mógł nie zdążyć i gra po prostu znikała. Teraz proces czeka 3,5 s (czas toastu) przed końcem.
+- *Drugi dialog wyboru pliku w trakcie importu.* Gdy system zabił proces przy otwartym pickerze, odtworzona aktywność dostawała wynik pickera przed pierwszą klatką gry, a ekran importu i tak prosił o obraz: dialog otwierał się nad trwającym importem, a „Cancel” kończył grę w połowie. Teraz prośba z tej samej klatki, w której obraz już przyszedł, jest pomijana (`native/src/lib.rs`, `poll_input`).
+- *WebView po śmierci renderera w tle.* Nowy WebView nie był wstrzymany, więc strona mogła grać muzykę za inną aplikacją. Teraz startuje wstrzymany, gdy aktywność nie jest na wierzchu.
+- *WebView niszczony, gdy był jeszcze w widoku* (`onNewIntent`, `onDestroy`), i niebezpieczne rzutowanie przy śmierci renderera: jedna funkcja `dropPage()` najpierw odłącza, potem niszczy.
+- *Testy WebView bez danych gry* czekały 30 s i padały; teraz są pomijane jak w `GameTest`.
+- *Dokumentacja:* „toast” przy złym pliku to od kroku 14 dialog (TODO, `GameEvents`).
+
+Świadomie bez zmian: brak przejścia na GLES w trakcie gry, gdy Vulkan się zgłasza, ale powierzchnia nie działa (żadne urządzenie tego nie pokazało, a zmiana dotyczyłaby sterownika silnika).
+
+**Czas importu w pomiarach.** Obie aplikacje pokazują w nakładce „Play with metrics” linię `import N s` po pierwszym imporcie i zapisują ją w logcat (`import: stored, N s`): od wybranego pliku do gotowych danych gry. Pierwszy odczyt na emulatorze: **natywnie 1,0 s, w WebView 55,8 s**. Różnica jest dużo większa niż sama wolniejsza dekompresja w WebAssembly, więc najwięcej kosztuje najpewniej czytanie pliku kawałkami przez przeglądarkę i sprawdzenie całej paczki po zapisie (krok 25). Do potwierdzenia w pomiarach.
+
+**Procedura pomiarów** jest w TODO.md, etap 4: co, gdzie i jakim poleceniem mierzyć, na APK 1.0.0, bez dalszych zmian w kodzie.
+
+**Sprawdzone:** `clippy -D warnings` bez uwag, lint obu modułów (tylko znane nowsze wersje bibliotek), 16 testów natywnych i 8 testów WebView zielonych na emulatorze, linia `import` w obu nakładkach sprawdzona ręcznie.
+
+**Wersja 1.0.0** obu aplikacji (natywna `versionCode` 5, WebView `versionCode` 2): ostatnie wydanie projektu.
 

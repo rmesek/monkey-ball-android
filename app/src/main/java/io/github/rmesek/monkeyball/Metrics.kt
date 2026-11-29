@@ -16,7 +16,8 @@ import android.widget.TextView
  * "Play with metrics" (long press on the icon; res/xml/shortcuts.xml), so a normal start never shows them.
  *
  * The numbers are the engine's own (`PerfStats`, native/src/lib.rs, the same as the logcat `perf:` lines),
- * summed up every 5 s of play; the memory the app uses (PSS) is added here.
+ * summed up every 5 s of play; the memory the app uses (PSS) is added here. After a first import (started
+ * from the shortcut, with no game data yet) the import's time comes first.
  */
 internal class MetricsOverlay(private val activity: Activity) {
     private val view = TextView(activity).apply {
@@ -35,6 +36,16 @@ internal class MetricsOverlay(private val activity: Activity) {
         activity.addContentView(view, params)
     }
 
+    /** "import 54.2 s" once an import ran in this process, shown above the frame statistics. */
+    @Volatile
+    private var importLine: String? = null
+
+    /** The import is done (any thread); it comes before any play, so it is all there is to show yet. */
+    fun imported(seconds: String) = activity.runOnUiThread {
+        importLine = activity.getString(R.string.metrics_import, seconds)
+        view.text = importLine
+    }
+
     /** What the overlay shows now (for the tests). */
     val text: String get() = view.text.toString()
 
@@ -49,7 +60,8 @@ internal class MetricsOverlay(private val activity: Activity) {
         // On the UI thread, not the game's: reading the memory takes a moment, and must not show up as a
         // slow frame in the very numbers it is shown with.
         val memory = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
-        view.text = activity.getString(R.string.metrics_memory, summary, memory.totalPss / 1024)
+        val stats = activity.getString(R.string.metrics_memory, summary, memory.totalPss / 1024)
+        view.text = listOfNotNull(importLine, stats).joinToString("\n")
     }
 
     companion object {

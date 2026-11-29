@@ -313,6 +313,9 @@ struct Android {
     perf_since: Option<Instant>,
     /// The GPU adapter's description (`on_ready`), shown with the frame statistics.
     gpu: String,
+    /// When the import screen got the picked image: the import's time is logged and shown with the metrics
+    /// once the game data is ready (`Command::GameDataReady`).
+    import_started: Option<Instant>,
 }
 
 /// How often the frame timings of play go to logcat.
@@ -346,11 +349,20 @@ impl Platform for Android {
             input.set_action(Action::Cancel, true);
             self.back_down = true;
         }
+        // An image offered now starts the import. A `PickImage` drained below in the same call is then stale:
+        // it can only be the import screen's first request, posted before the picked file arrived (the
+        // picker's result delivered to an activity restored after its process was killed). Opening the
+        // dialog again would put it over the running import, and canceling it would end the game.
+        let mut offered = false;
         match picked {
             // Canceled: without an image there is nothing to play (as on the desktop).
             Some(fd) if fd < 0 => self.exit = true,
             Some(fd) => match (&self.images, open_image(fd)) {
-                (Some(slot), Ok(image)) => slot.offer(image),
+                (Some(slot), Ok(image)) => {
+                    slot.offer(image);
+                    offered = true;
+                    self.import_started = Some(Instant::now());
+                }
                 (None, Ok(_)) => {}
                 (_, Err(e)) => {
                     // The import screen has no fonts before it has an image, so the activity says it, in
@@ -367,12 +379,22 @@ impl Platform for Android {
         }
         for command in host.drain() {
             match command {
+                Command::PickImage if offered => {}
                 Command::PickImage => self.start_picker(),
                 Command::RemoveGameData => {
                     self.remove_data = true;
                     self.exit = true;
                 }
-                Command::GameDataReady { bytes } => host.info.insert(0, game_data_line(bytes)),
+                Command::GameDataReady { bytes } => {
+                    host.info.insert(0, game_data_line(bytes));
+                    // The same measure as the web page's "import: stored, ... s": from the picked file to
+                    // the game data written and ready.
+                    if let Some(started) = self.import_started.take() {
+                        let seconds = format!("{:.1}", started.elapsed().as_secs_f64());
+                        log(LOG_INFO, &format!("import: stored, {seconds} s, {} MB", bytes >> 20));
+                        call(&self.app, "onImported", Arg::Text(&seconds));
+                    }
+                }
                 // The menu says how the player steers at its start and whenever the option changes.
                 // The sensor and the rotation lock follow in `after_update`, once a stage runs.
                 Command::Tilt { enabled, range_deg } => {
@@ -536,6 +558,7 @@ fn run(app: AndroidApp) -> Result<(), String> {
         perf: PerfStats::new(),
         perf_since: None,
         gpu: String::new(),
+        import_started: None,
     };
     log(LOG_INFO, &format!("backend: {:?}", platform.backends));
     let platform = mb_driver::run(event_loop, platform, host, content, initial)?;
@@ -558,6 +581,10 @@ fn android_main(app: AndroidApp) {
     log(LOG_INFO, concat!("monkeyball ", env!("CARGO_PKG_VERSION")));
     if let Err(e) = run(app) {
         log(LOG_ERROR, &format!("error: {e}"));
+        // The activity shows the error as a toast (`onGameError`, posted to its UI thread). Ending the
+        // process at once would race it, and the game would just vanish: keep the process for the toast's
+        // time first. The game has stopped; nothing else runs.
+        std::thread::sleep(Duration::from_millis(3500));
     }
     // One game per process: winit refuses a second event loop, and the engine installs its trig tables
     // once. Android keeps a process after its activity is gone, so end it here and let the next start be

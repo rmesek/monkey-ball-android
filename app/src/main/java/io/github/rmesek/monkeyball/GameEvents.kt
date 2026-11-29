@@ -26,8 +26,12 @@ object GameEvents {
     /** Fatal errors the game showed; the run ends after one. */
     val errors = CopyOnWriteArrayList<String>()
 
-    /** Messages shown to the player as a toast (a disc image that cannot be used). */
+    /** Why a picked file cannot be used, as the dialog before the picker says it. */
     val messages = CopyOnWriteArrayList<String>()
+
+    /** Seconds the import took (picked file to game data ready), once it is done. */
+    @Volatile
+    var importSeconds: String? = null
 
     /** The state on top now, or null before the first frame. */
     val state: String? get() = states.lastOrNull()

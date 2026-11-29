@@ -212,7 +212,14 @@ class MainActivity : GameActivity() {
         runOnUiThread { back.isEnabled = depth > 0 }
     }
 
-    /** A fatal error; the game has ended. */
+    /** The import is done: seconds from the picked file to the game data ready; shown with the metrics. */
+    @Suppress("unused")
+    fun onImported(seconds: String) {
+        GameEvents.importSeconds = seconds
+        metrics?.imported(seconds)
+    }
+
+    /** A fatal error; the game has ended (the process waits for this toast before it ends). */
     @Suppress("unused")
     fun onGameError(message: String) {
         GameEvents.errors.add(message)

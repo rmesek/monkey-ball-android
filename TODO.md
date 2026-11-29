@@ -20,7 +20,7 @@ monkey-ball-android/
   webview/          aplikacja WebView (etap 5)
   gradle/, settings.gradle.kts, build.gradle.kts, gradlew
   native/           crate Rust typu cdylib: android_main, Platform, funkcje JNI
-  monkey-ball-rs/   submoduł z silnikiem na tagu v1.1.0
+  monkey-ball-rs/   submoduł z silnikiem na tagu v1.1.1
 ```
 
 ## Etap 0: środowisko
@@ -52,7 +52,7 @@ monkey-ball-android/
   1. `Command::PickImage` w Ruście wywołuje przez JNI metodę `pickImage()` z Kotlina.
   2. `OpenDocument("*/*")` zwraca deskryptor, `detachFd()` przekazuje go do `external fun nativeImagePicked(fd)`.
   3. Przy następnym `poll_input` deskryptor trafia do `Importer::open` i do `ImageSlot`.
-  4. Błąd: toast i ponowny wybór.
+  4. Błąd: dialog z powodem podanym przez silnik i ponowny wybór.
 - [x] `Command::RemoveGameData`: zakończ grę i usuń `game.pack` (sprawdzone ręcznie na emulatorze).
 - [x] Dźwięk: `audio_cpal` (AAudio), zawieszany w `on_visible(false)` (sprawdzone ręcznie na emulatorze i telefonie; trzaski po powrocie z tła były tylko na emulatorze).
 - [x] Dotyk i przycisk wstecz: dotyk w menu i joystick w grze działają na emulatorze (sprawdzone ręcznie); systemowy wstecz cofa w grze (`nav_depth`), test `menuSystemBackStepsOutOfSubMenus`.
@@ -77,18 +77,24 @@ monkey-ball-android/
 - [x] Testy `TiltTest` (kąty) i `tiltSteeringListensToTheSensorAndKeepsTheRotationInAStage`; kulka sterowana przechyleniem emulatora sprawdzona ręcznie.
 - [x] Telefon: sterowanie przechyleniem w pionie i w poziomie (sprawdzone ręcznie).
 
-## Etap 4: pomiary wariantu natywnego (opcjonalne)
+## Etap 4: pomiary i porównanie (faza raportu, bez zmian w kodzie)
 
-- [ ] Mierzyć:
-  - FPS i p99 czasu klatki (`Platform::on_frame`), Vulkan i GLES,
-  - pamięć (Android Studio Profiler, `dumpsys meminfo`),
-  - czas startu,
-  - CPU i zużycie baterii.
-- [ ] Zawsze te same etapy i ten sam telefon. (Logcat `perf:` co 5 s gry jest gotowy; pomiar na emulatorze w PROGRESS.md, krok 10.)
-- [ ] Sposób pomiaru (telefon tylko uruchamia gotowy APK; bez USB, adb, logcat i Profilera):
-  - porównanie natywny/WebView na tym samym emulatorze, z pełnymi narzędziami (liczby względne, nie wartości z telefonu),
-  - [x] na telefonie: nakładka z wynikami `perf:` na ekranie, włączana skrótem aplikacji „Play with metrics” (domyślnie wyłączona; `Metrics.kt`); w WebView `?fps=1`,
-  - bez pomiaru baterii (zbyt zależny od profili wydajności telefonu) i bez eksportu raportu do pliku.
+Wszystko, czego pomiary potrzebują, jest w wydaniu 1.0.0 obu aplikacji. Mierzyć tylko na tych APK (podpisane, z wydania na GitHubie), zawsze na tym samym etapie: Beginner, etap 1, kulka stoi, około 30 s od startu etapu. Bez pomiaru baterii (zbyt zależny od profili wydajności telefonu) i bez eksportu do pliku.
+
+**Emulator Pixel_9** (liczby względne; uruchamiany jako osobne okno: `emulator -avd Pixel_9`, nie w panelu Android Studio, bo panel spowalnia go mniej więcej o połowę, PROGRESS.md, krok 11):
+- [ ] Import: pierwszy start ze skrótu „Play with metrics”, wybór obrazu z Downloads; nakładka pokazuje `import N s` (natywny: od wybranego pliku do zapisanego `game.pack`; WebView: od wybranego pliku do zapisanej i sprawdzonej paczki). To samo w logcat: `import: stored, N s`.
+- [ ] Start do menu (dane gry już są): `adb shell am force-stop <pakiet>`, `adb logcat -c`, `adb shell am start -W -n <pakiet>/<aktywność>`; czas od startu do linii `state: menu` (natywny, tag `monkeyball`) albo `first frame after` (WebView, `CONSOLE`) z czasów w logcat.
+- [ ] FPS, p50/p99 i najgorsza klatka: z nakładki po 30 s etapu (natywny: okno 5 s; WebView: ostatnie około 1000 klatek). Natywny także na GLES: `adb shell setprop debug.monkeyball.backend gl` (i `auto` z powrotem).
+- [ ] Pamięć w etapie: `adb shell dumpsys meminfo io.github.rmesek.monkeyball`; dla WebView `dumpsys meminfo io.github.rmesek.monkeyball.webview` i procesu renderera (`sandboxed_process`), razem.
+- [ ] CPU w etapie: `adb shell top -b -n 3 -d 5` (procesy gry i renderera).
+- [ ] Rozmiar: APK (16,4 MB i 1,7 MB w 0.3.0) i miejsce po instalacji z danymi gry (Ustawienia → Aplikacje → Pamięć).
+
+**Telefon** (tylko gotowe APK, odczyt z ekranu):
+- [ ] Import: nakładka `import N s` przy pierwszym starcie ze skrótu „Play with metrics” (po odinstalowaniu albo wyczyszczeniu danych aplikacji).
+- [ ] FPS, p99, pamięć: nakładka po 30 s etapu (natywny: PSS całej aplikacji; WebView: PSS aplikacji i pamięć WebAssembly, bez procesu renderera, którego aplikacja nie widzi).
+- [ ] Start do menu: stoperem, kilka razy, po zamknięciu aplikacji z listy ostatnich.
+
+**Wyniki:** tabela porównania w README i opis w PROGRESS.md.
 
 ## Na później
 
@@ -108,5 +114,5 @@ monkey-ball-android/
   - `app_webview` poza kopią w chmurze.
 - [x] Skrót „Play with metrics”: strona z `?fps=1` i linia pamięci od aplikacji.
 - [x] Testy `WebTest` (8) na emulatorze.
-- [ ] Telefon: sprawdzenie ręczne APK (import, zapamiętane dane gry, dźwięk, dotyk, żyroskop).
-- [ ] Te same pomiary co w etapie 4 i porównanie obu wariantów w README (faza raportu).
+- [x] Telefon: sprawdzenie ręczne APK 0.3.0 (import, zapamiętane dane gry, dźwięk, dotyk, żyroskop); import trwa około 2 minut.
+- [ ] Pomiary i porównanie obu wariantów: etap 4 powyżej.

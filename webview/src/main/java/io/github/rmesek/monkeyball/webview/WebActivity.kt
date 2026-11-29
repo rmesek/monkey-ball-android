@@ -29,6 +29,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -102,7 +103,7 @@ class WebActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_METRICS, false) && !metricsRequested) {
             metricsRequested = true
-            web.destroy()
+            dropPage()
             showPage()
         }
     }
@@ -133,7 +134,16 @@ class WebActivity : ComponentActivity() {
         setContentView(root)
         // Keys from a keyboard go to the page from the start, as in a browser's tab.
         web.requestFocus()
+        // A page loaded while the activity is not in front (its renderer died in the background) starts
+        // paused, like the one it replaces: no frames and no title music behind another app.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) web.onPause()
         web.loadUrl(if (metricsRequested) "$PAGE?fps=1" else PAGE)
+    }
+
+    /** The current WebView, off the screen and destroyed (a destroyed view must not stay attached). */
+    private fun dropPage() {
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.destroy()
     }
 
     private inner class Client : WebViewClient() {
@@ -167,8 +177,7 @@ class WebActivity : ComponentActivity() {
          * whole or not at all, so it comes back at the title without asking for the disc image.
          */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            (view.parent as ViewGroup).removeView(view)
-            view.destroy()
+            dropPage()
             showPage()
             return true
         }
@@ -206,7 +215,7 @@ class WebActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        web.destroy()
+        dropPage()
         super.onDestroy()
     }
 
@@ -237,8 +246,10 @@ class WebActivity : ComponentActivity() {
     private val updateMemory = object : Runnable {
         override fun run() {
             val pss = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }.totalPss / 1024
-            web.evaluateJavascript(WASM_MB) { mb ->
-                metrics?.text = getString(R.string.metrics_memory, pss, mb.trim('"'))
+            web.evaluateJavascript(PAGE_FIGURES) { json ->
+                val (wasm, import) = json.trim('"').split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                val memory = getString(R.string.metrics_memory, pss, wasm)
+                metrics?.text = if (import.isEmpty()) memory else getString(R.string.metrics_import, import) + "\n" + memory
             }
             handler.postDelayed(this, 5000)
         }
@@ -252,8 +263,13 @@ class WebActivity : ComponentActivity() {
         private const val HOST = "appassets.androidplatform.net"
         internal const val PAGE = "https://$HOST/site/index.html"
 
-        /** The game's WebAssembly memory in MB, as the page reports it, or "-" before the game runs. */
-        private const val WASM_MB = "window.mbPerf ? (mbPerf.wasmMemoryBytes() / 1048576).toFixed(1) : '-'"
+        /**
+         * As the page reports them, "wasm|import": the game's WebAssembly memory in MB ("-" before the game
+         * runs) and, after an import in this page, its seconds from the picked file to the game data stored
+         * and checked (empty otherwise).
+         */
+        private const val PAGE_FIGURES = "[window.mbPerf ? (mbPerf.wasmMemoryBytes() / 1048576).toFixed(1) : '-', " +
+            "window.mbStats && mbStats.importMs ? (mbStats.importMs / 1000).toFixed(1) : ''].join('|')"
 
         /** By extension, for the files the site has. The worker script must come out as JavaScript. */
         private fun mimeType(path: String) = when (path.substringAfterLast('.')) {

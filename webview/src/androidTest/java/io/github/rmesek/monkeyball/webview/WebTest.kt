@@ -25,8 +25,8 @@ import java.util.concurrent.atomic.AtomicReference
  * The WebView app on a device or emulator: the activity, the WebView and the engine's page. Run from Android
  * Studio or with `./gradlew :webview:connectedDebugAndroidTest`.
  *
- * As in app/ (GameTest): each test in a process of its own, the tests that import need the disc image in
- * Downloads and are skipped without it, and the document picker is worked through UiAutomation. The page is
+ * As in app/ (GameTest): each test in a process of its own; the import needs the disc image in Downloads
+ * and the tests after it need the game data it stores, and each is skipped without them; and the document picker is worked through UiAutomation. The page is
  * asked what it shows through its own hooks for automated checks (`mbPerf.status()`, `mbStats`), the ones
  * the engine's browser test uses.
  */
@@ -68,13 +68,13 @@ class WebTest {
         waitFor(scenario, "the title menu after the import", 180) { status(scenario) == "menu: title" }
         // Kept in the page's private file system, not played from the picked file.
         assertEquals("game data stored", "\"stored\"", js(scenario, "mbStats.mode"))
+        assertTrue("the import's time is known", js(scenario, "mbStats.importMs > 0") == "true")
     }
 
     @Test
     fun laterStartsGoStraightToTheMenu() {
         val scenario = ActivityScenario.launch(WebActivity::class.java)
-        waitFor(scenario, "the title menu", 30) { status(scenario) == "menu: title" }
-        assumeTrue("no game data: run importsTheDiscImageAndKeepsIt first", js(scenario, "mbStats.mode") == "\"stored\"")
+        waitForTitle(scenario)
         assertTrue("no metrics on a normal start", metricsText(scenario) == null)
         assertEquals(emptyList<String>(), refused(scenario))
     }
@@ -82,7 +82,7 @@ class WebTest {
     @Test
     fun menuSystemBackStepsOutOfSubMenus() {
         val scenario = ActivityScenario.launch(WebActivity::class.java)
-        waitFor(scenario, "the title menu", 30) { status(scenario) == "menu: title" }
+        waitForTitle(scenario)
         press(scenario, "Enter") // the highlighted entry: Course play
         waitFor(scenario, "a sub-menu", 10) { status(scenario).startsWith("menu: ") && status(scenario) != "menu: title" }
         shell("input keyevent KEYCODE_BACK")
@@ -97,7 +97,7 @@ class WebTest {
         val context = instrumentation.targetContext
         val intent = Intent(context, WebActivity::class.java).putExtra(WebActivity.EXTRA_METRICS, true)
         val scenario = ActivityScenario.launch<WebActivity>(intent)
-        waitFor(scenario, "the title menu", 30) { status(scenario) == "menu: title" }
+        waitForTitle(scenario)
         startAStage(scenario)
         waitFor(scenario, "frame statistics", 15) { "fps" in js(scenario, "document.getElementById('fps').textContent") }
         waitFor(scenario, "the memory line", 10) { "wasm" in metricsText(scenario).orEmpty() }
@@ -107,7 +107,7 @@ class WebTest {
     @Test
     fun playSurvivesGoingToTheBackground() {
         val scenario = ActivityScenario.launch(WebActivity::class.java)
-        waitFor(scenario, "the title menu", 30) { status(scenario) == "menu: title" }
+        waitForTitle(scenario)
         startAStage(scenario)
         Thread.sleep(2000)
         assertTrue("a stage is on screen", screenHasPicture())
@@ -128,7 +128,7 @@ class WebTest {
     @Test
     fun theGameComesBackWhenItsRendererDies() {
         val scenario = ActivityScenario.launch(WebActivity::class.java)
-        waitFor(scenario, "the title menu", 30) { status(scenario) == "menu: title" }
+        waitForTitle(scenario)
         var before: Any? = null
         scenario.onActivity { before = it.web; it.web.loadUrl("chrome://crash") }
         waitFor(scenario, "a new WebView", 20) {
@@ -144,13 +144,24 @@ class WebTest {
     @Test
     fun tiltSensorEventsReachThePage() {
         val scenario = ActivityScenario.launch(WebActivity::class.java)
-        waitFor(scenario, "the title menu", 30) { status(scenario) == "menu: title" }
+        waitForTitle(scenario)
         assertEquals("tilt offered", "true", js(scenario, "'DeviceOrientationEvent' in window && navigator.maxTouchPoints > 0"))
         js(scenario, "window.addEventListener('deviceorientation', e => { if (e.beta !== null) window.tiltSeen = true })")
         waitFor(scenario, "orientation events", 10) { js(scenario, "window.tiltSeen === true") == "true" }
     }
 
     // ---- helpers -------------------------------------------------------------------------------------
+
+    /**
+     * The title menu, from the game data stored by importsTheDiscImageAndKeepsIt (which runs before:
+     * FixMethodOrder). Without it the page asks for the disc image instead, and the test is skipped.
+     */
+    private fun waitForTitle(scenario: ActivityScenario<WebActivity>) {
+        waitFor(scenario, "the title menu or the pick button", 30) {
+            status(scenario) == "menu: title" || js(scenario, "!document.getElementById('pick').disabled") == "true"
+        }
+        assumeTrue("no game data: run importsTheDiscImageAndKeepsIt first", status(scenario) == "menu: title")
+    }
 
     /** From the title with Course play highlighted: Course play -> Beginner -> start, Enter until a stage runs. */
     private fun startAStage(scenario: ActivityScenario<WebActivity>) {
